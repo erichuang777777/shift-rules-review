@@ -37,6 +37,7 @@ textarea{min-height:3.4em;resize:vertical}
 .legend{font-size:13px;color:var(--mute);display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
 .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 .wrap{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:8px}
+table.bal{border-collapse:collapse;width:100%}table.bal th,table.bal td{border-bottom:1px solid #eef0f3;padding:6px 8px;text-align:left}
 table.g{border-collapse:separate;border-spacing:0;font-size:13px}
 table.g th,table.g td{border-right:1px solid #eef0f3;border-bottom:1px solid #eef0f3;padding:0;text-align:center;min-width:42px;height:38px;background:#fff}
 table.g thead th{position:sticky;top:0;z-index:2;background:#f4f6f9;font-weight:600;line-height:1.2;cursor:pointer}
@@ -74,7 +75,7 @@ const REASONS = ['同仁要求／要假', '人力不夠或支援需求', '臨時
 const EMBED = new URLSearchParams(location.search).has('embed');
 let D = null, ym = null, view = 'diff', sel = null, N = loadNotes();
 
-function loadNotes(){ let n; try { n = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} return {cells: {}, gaps: {}, months: {}, cases: {}, who: '', ...(n || {})}; }
+function loadNotes(){ let n; try { n = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} return {cells: {}, gaps: {}, months: {}, cases: {}, bal: {}, who: '', ...(n || {})}; }
 function save(){ N.at = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify(N)); if (D) localStorage.setItem('compare-summary', summary()); }
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 2000); }
@@ -104,22 +105,26 @@ function render(){
   const nav = document.getElementById('nav'), m = document.getElementById('main');
   if (!D) { nav.innerHTML = ''; m.innerHTML = lockView(); return; }
   nav.innerHTML = Object.keys(D.months).map(k => `<button class="${k === ym ? 'on' : ''}" onclick="ym='${k}';sel=null;document.getElementById('main').innerHTML='';render();window.scrollTo(0,0)">${+k.slice(5)} 月</button>`).join('')
+    + (D.people ? `<button class="${ym === 'bal' ? 'on' : ''}" onclick="ym='bal';render();window.scrollTo(0,0)">年休、補休天數</button>` : '')
     + (EMBED ? '' : `<button class="${ym === 'send' ? 'on' : ''}" onclick="ym='send';render()">送出</button>`);
   const w0 = document.querySelector('.wrap'), keep = w0 ? [w0.scrollLeft, w0.scrollTop] : null, y0 = window.scrollY;
-  m.innerHTML = ym === 'send' ? sendView() : monthView(D.months[ym]);
+  m.innerHTML = ym === 'send' ? sendView() : ym === 'bal' ? balView() : monthView(D.months[ym]);
   const w1 = document.querySelector('.wrap');   // 重畫後維持原本捲動位置，不要跳回最左邊
   if (w1 && keep) { w1.scrollLeft = keep[0]; w1.scrollTop = keep[1]; window.scrollTo(0, y0); }
 }
 
 // ---- 每月 ----
 const cellKey = (id, iso) => `${ym}|${id}|${iso}`;
+// 上一批已回答過的格子（資料裡帶 prevCells），不用再寫
+const prevCell = (M, id, iso) => (M.prevCells || {})[id + '|' + iso] || '';
 function monthView(M){
   const diffs = M.staff.reduce((n, s) => n + s.act.split('').filter((c, i) => c !== s.eng[i] && c !== '.').length, 0);
-  const noted = Object.keys(N.cells).filter(k => k.startsWith(ym + '|') && cellNoted(N.cells[k])).length;
+  const noted = Object.keys(N.cells).filter(k => k.startsWith(ym + '|') && cellNoted(N.cells[k])).length + Object.keys(M.prevCells || {}).length;
+  const hasPrev = (M.cases || []).some(c => c.prev) || M.gaps.some(g => g.prev);
   return `<div class="card"><h2>${ym.replace('-', ' 年 ')} 月</h2>
-    <p class="muted">用<b>同一批人、同樣的要假和支援</b>，讓系統照目前的規則重排一次，和實際班表比較。橘色格＝兩邊不一樣（共 ${diffs} 格，已寫原因 ${noted} 格）。不用每格都寫，挑您覺得有原因、或系統排錯的寫就好。</p>
+    <p class="muted">用<b>同一批人、同仁自己要的假（藍色格、預約的年休）</b>，讓系統照目前的規則重排一次，和實際班表比較。上班後才調整的（去支援、補休放人）已經還原成原本排的班、不算差異，滑過格子可以看到後來改成什麼。橘色格＝兩邊不一樣（共 ${diffs} 格，已寫原因 ${noted} 格）。不用每格都寫，挑您覺得有原因、或系統排錯的寫就好。${hasPrev ? '<br><b>標「上次已回答」的不用再寫</b>，想補充再寫。' : ''}</p>
     <div class="score"><div>實際班表扣分<b>${M.actScore}</b></div><div>系統排的扣分<b>${M.engScore}</b></div><div>規則都做到<b>0</b></div></div></div>
-    ${(M.cases || []).length ? `<div class="card"><h2>案例問答（${(M.cases || []).filter(c => caseDone(N.cases[ym + '|' + c.id])).length}／${M.cases.length}）</h2>
+    ${(M.cases || []).length ? `<div class="card"><h2>案例問答（${(M.cases || []).filter(c => caseDone(N.cases[ym + '|' + c.id], c)).length}／${M.cases.length}）</h2>
       <p class="muted">這些是實際班表裡和規則不一樣的地方。請選原因，並告訴我們這是<b>每次都會這樣（是一條規則）</b>，還是<b>這次特殊</b>。是規則的話，請把規則寫下來。</p>
       ${M.cases.map(c => caseHtml(c)).join('')}</div>` : ''}
     ${M.miss.length ? `<div class="card"><h2 class="warn">實際班表和硬性規則衝突（系統不會這樣排）</h2>
@@ -127,8 +132,9 @@ function monthView(M){
         <button class="b" onclick="pick('${x.id}','${x.iso}')">看這一格、寫原因</button></div>`).join('')}</div>` : ''}
     <div class="card"><h2>差距最大的規則</h2><p class="muted">「實際」比「系統」多很多的規則，可能是實際還有別的考量，或規則訂得太嚴。請寫下可能的原因。</p>
       ${M.gaps.map(g => { const k = ym + '|' + g.key; return `<div class="gap"><div class="h"><span class="rid">${esc(g.rule)}</span><b>${esc(g.text)}</b>
-        <span class="n">實際 ${g.act} 次、系統 ${g.eng} 次</span></div>
-        <textarea placeholder="可能的原因（可不填）" oninput="N.gaps['${k}']=this.value;save()">${esc(N.gaps[k] || '')}</textarea></div>`; }).join('')}</div>
+        <span class="n">實際 ${g.act} 次、系統 ${g.eng} 次</span>${g.prev ? '<span class="n" style="color:#15803d">✓ 上次已回答</span>' : ''}</div>
+        ${g.prev ? `<div class="muted">上次的回答：${esc(g.prev)}</div>` : ''}
+        <textarea placeholder="${g.prev ? '要補充再寫（可不填）' : '可能的原因（可不填）'}" oninput="N.gaps['${k}']=this.value;save()">${esc(N.gaps[k] || '')}</textarea></div>`; }).join('')}</div>
     <div class="card"><h2>班表比較</h2>
       <div class="views">${[['diff', '差異'], ['act', '只看實際'], ['eng', '只看系統']].map(([k, t]) => `<button class="b ${view === k ? 'on' : ''}" onclick="view='${k}';render()">${t}</button>`).join('')}</div>
       <div class="legend"><span><i class="sw" style="background:var(--diff)"></i>不一樣（上：實際，下：系統）</span><span><b style="color:#1d4ed8">藍字</b>＝同仁要的假</span>
@@ -146,9 +152,9 @@ function grid(M){
     h += `<tr><th class="nm">${esc(s.name)}<br><span class="muted">${esc(s.pref)}</span></th>`;
     M.days.forEach((iso, i) => {
       const a = s.act[i], e = s.eng[i], diff = a !== e && a !== '.', k = cellKey(s.id, iso);
-      const cls = [diff && view === 'diff' ? 'd' : '', s.wish[i] ? 'wish' : '', cellNoted(N.cells[k]) ? 'has' : '', sel && sel.id === s.id && sel.iso === iso ? 'sel' : ''].join(' ');
+      const cls = [diff && view === 'diff' ? 'd' : '', s.wish[i] ? 'wish' : '', cellNoted(N.cells[k]) || prevCell(M, s.id, iso) ? 'has' : '', sel && sel.id === s.id && sel.iso === iso ? 'sel' : ''].join(' ');
       const show = view === 'eng' ? s.engRaw[i] : s.actRaw[i];
-      h += `<td class="${cls}" ${diff ? `onclick="pick('${s.id}','${iso}')"` : ''} title="${esc(s.actRaw[i])}${diff ? ' → 系統：' + esc(s.engRaw[i]) : ''}">${esc(short(show))}${diff && view === 'diff' ? `<span class="e">${esc(short(s.engRaw[i]))}</span>` : ''}</td>`;
+      h += `<td class="${cls}" ${diff ? `onclick="pick('${s.id}','${iso}')"` : ''} title="${esc(s.actRaw[i])}${(s.later || [])[i] ? '（上班後改成 ' + esc(s.later[i]) + '）' : ''}${diff ? ' → 系統：' + esc(s.engRaw[i]) : ''}">${esc(short(show))}${diff && view === 'diff' ? `<span class="e">${esc(short(s.engRaw[i]))}</span>` : ''}</td>`;
     });
     h += '</tr>';
   });
@@ -159,9 +165,12 @@ function grid(M){
   });
   return h + '</tbody></table>';
 }
-function caseDone(v){ return v && ((v.pick || []).length || (v.text || '').trim()); }
+function caseDone(v, c){ return !!(c && c.prev) || !!(v && ((v.pick || []).length || (v.text || '').trim())); }
 function caseHtml(c){
   const k = ym + '|' + c.id, v = N.cases[k] || {};
+  if (c.prev) return `<div class="gap"><div class="h"><span class="rid">${esc(c.kind)}</span><b style="flex:1">${esc(c.text)}</b><span class="n" style="color:#15803d">✓ 上次已回答</span></div>
+    <div class="muted">上次的回答：${esc(c.prev)}</div>
+    <details${(v.text || '').trim() ? ' open' : ''}><summary class="muted">要補充嗎？（不用就略過）</summary><textarea placeholder="補充說明" oninput="caseSet('${k}',this.value)">${esc(v.text || '')}</textarea></details></div>`;
   return `<div class="gap"><div class="h"><span class="rid">${esc(c.kind)}</span><b style="flex:1">${esc(c.text)}</b>
       ${c.staff && c.iso ? `<button class="b" onclick="pick('${c.staff}','${c.iso}')">看班表</button>` : ''}</div>
     <div class="chips">${c.choices.map(x => `<button class="${(v.pick || []).includes(x) ? 'on' : ''}" onclick="caseToggle('${k}','pick','${esc(x)}')">${esc(x)}</button>`).join('')}</div>
@@ -181,9 +190,10 @@ function pick(id, iso){ sel = {id, iso}; render(); const p = document.getElement
 function panel(M){
   const s = M.staff.find(x => x.id === sel.id), i = M.days.indexOf(sel.iso), k = cellKey(sel.id, sel.iso), c = N.cells[k] || {};
   const prev = Math.max(0, i - 3), around = M.days.slice(prev, i + 4).map((iso, j) => `${+iso.slice(8)}日 ${esc(short(s.actRaw[prev + j]) || '—')}／${esc(short(s.engRaw[prev + j]) || '—')}`).join('　');
-  return `<div class="panel" id="panel"><div class="top"><h2>${esc(s.name)}　${+sel.iso.slice(5, 7)}/${+sel.iso.slice(8)}：實際 <b>${esc(s.actRaw[i] || '空白')}</b>　系統 <b>${esc(s.engRaw[i] || '空白')}</b>${s.wish[i] ? '　<span style="color:#1d4ed8">（同仁要假）</span>' : ''}</h2>
+  return `<div class="panel" id="panel"><div class="top"><h2>${esc(s.name)}　${+sel.iso.slice(5, 7)}/${+sel.iso.slice(8)}：實際 <b>${esc(s.actRaw[i] || '空白')}</b>${(s.later || [])[i] ? `<small>（上班後改成 ${esc(s.later[i])}）</small>` : ''}　系統 <b>${esc(s.engRaw[i] || '空白')}</b>${s.wish[i] ? '　<span style="color:#1d4ed8">（同仁要假）</span>' : ''}</h2>
     <button class="b" onclick="sel=null;render()">關閉</button></div>
     <div class="muted">前後幾天（實際／系統）：${around}</div>
+    ${prevCell(M, sel.id, sel.iso) ? `<div class="muted" style="color:#15803d">✓ 上次已回答：${esc(prevCell(M, sel.id, sel.iso))}（要補充再寫）</div>` : ''}
     <div class="chips">${REASONS.map(r => `<button class="${(c.reasons || []).includes(r) ? 'on' : ''}" onclick="toggleReason('${k}','${r}')">${r}</button>`).join('')}</div>
     <textarea id="ct" placeholder="原因或說明（可不填）" oninput="setCell('${k}','text',this.value)">${esc(c.text || '')}</textarea></div>`;
 }
@@ -200,7 +210,8 @@ function summary(){
   Object.entries(D.months).forEach(([y, M]) => {
     const lines = [];
     if ((N.months[y] || '').trim()) lines.push('整體說明：' + N.months[y].trim());
-    (M.cases || []).forEach(c => { const v = N.cases[y + '|' + c.id]; if (!caseDone(v) && !(v && v.rule)) return;
+    (M.cases || []).forEach(c => { const v = N.cases[y + '|' + c.id]; if (c.prev) { if (v && (v.text || '').trim()) lines.push(`[案例補充] ${c.text}\n  → ${v.text.trim()}`); return; }
+      if (!caseDone(v) && !(v && v.rule)) return;
       lines.push(`[案例] ${c.text}\n  → ${[(v.pick || []).join('、'), v.rule === 'always' ? '每次都會這樣（是規則）' : v.rule === 'once' ? '這次特殊' : '', (v.text || '').trim()].filter(Boolean).join('；')}`); });
     M.gaps.forEach(g => { const t = (N.gaps[y + '|' + g.key] || '').trim(); if (t) lines.push(`${g.rule} ${g.text}（實際 ${g.act}、系統 ${g.eng}）：${t}`); });
     Object.entries(N.cells).filter(([k, c]) => k.startsWith(y + '|') && cellNoted(c)).sort().forEach(([k, c]) => {
@@ -210,14 +221,31 @@ function summary(){
     });
     // 全部差異：每人一行，「日 實際→系統」；有寫原因的格子加 ★
     const diff = M.staff.map(s => {
-      const xs = M.days.map((iso, i) => (s.act[i] !== s.eng[i] && s.act[i] !== '.') ? `${+iso.slice(8)}日${short(s.actRaw[i])}→${short(s.engRaw[i]) || '空白'}${cellNoted(N.cells[y + '|' + s.id + '|' + iso]) ? '★' : ''}` : '').filter(Boolean);
+      const xs = M.days.map((iso, i) => (s.act[i] !== s.eng[i] && s.act[i] !== '.') ? `${+iso.slice(8)}日${short(s.actRaw[i])}→${short(s.engRaw[i]) || '空白'}${cellNoted(N.cells[y + '|' + s.id + '|' + iso]) || (M.prevCells || {})[s.id + '|' + iso] ? '★' : ''}` : '').filter(Boolean);
       return xs.length ? `${s.name}（${xs.length}）：${xs.join('、')}` : '';
     }).filter(Boolean);
     lines.push(`班表差異（實際→系統，共 ${M.staff.reduce((n, s) => n + s.act.split('').filter((c, i) => c !== s.eng[i] && c !== '.').length, 0)} 格；★＝有寫原因）`, ...diff);
     L.push('', `== ${y} ==`, ...lines);
   });
+  const bal = (D.people || []).map(p => { const b = N.bal[p.id] || {}; return [p, b]; }).filter(([, b]) => ['annual', 'comp', 'owe'].some(k => (b[k] ?? '') !== ''));
+  if (bal.length) L.push('', '【年休、補休、欠休天數】（姓名｜員編｜2027 年休額度 天｜補休剩餘 小時｜欠休 天）',
+    ...bal.map(([p, b]) => `${p.name}｜${p.id}｜${b.annual ?? ''}｜${b.comp ?? ''}｜${b.owe ?? ''}`));
   return L.join('\n');
 }
+// ---- 年休、補休、欠休天數：系統要有起始值才能自動算（之後依班表自動累加、扣掉） ----
+function balView(){
+  const n = (D.people || []).filter(p => ['annual', 'comp', 'owe'].some(k => ((N.bal[p.id] || {})[k] ?? '') !== '')).length;
+  return `<div class="card"><h2>年休、補休、欠休天數（已填 ${n}／${D.people.length} 人）</h2>
+    <p class="muted">請填每位同仁<b>到 2026/12/31 為止</b>的數字。填好後系統會依每月班表自動扣掉、累加，不用每月再算。不知道的先空白。</p>
+    <ul class="muted"><li><b>2027 年休額度</b>：2027 年可以休幾天年休（特休）。</li><li><b>補休剩餘</b>：加班換來、還沒休的補休，單位小時（一天 8 小時）。</li>
+      <li><b>欠休</b>：之前上比較多（少休），之後要還他幾天。</li></ul>
+    <div style="overflow-x:auto"><table class="bal"><tr><th>姓名</th><th>2027 年休額度（天）</th><th>補休剩餘（小時）</th><th>欠休（天）</th></tr>
+    ${D.people.map(p => { const b = N.bal[p.id] || {}; const inp = k => `<input type="number" min="0" step="${k === 'comp' ? 1 : 0.5}" inputmode="decimal" style="width:6em" value="${esc(b[k] ?? '')}" oninput="setBal('${p.id}','${k}',this.value)">`;
+      return `<tr><td>${esc(p.name)}</td><td>${inp('annual')}</td><td>${inp('comp')}</td><td>${inp('owe')}</td></tr>`; }).join('')}</table></div></div>
+    <div class="card"><h2>寫完了嗎？</h2><p class="muted">會自動保存。全部看完後${EMBED ? '到上方「總覽與送出」用 LINE 傳回去。' : '到「送出」傳回去。'}</p>
+      <button class="b p" onclick="${EMBED ? "parent.go('all')" : "ym='send';render();window.scrollTo(0,0)"}">${EMBED ? '到「總覽與送出」' : '到「送出」'}</button></div>`;
+}
+function setBal(id, k, v){ const b = N.bal[id] = N.bal[id] || {}; if (v === '') delete b[k]; else b[k] = Number(v); save(); }
 function sendView(){
   const can = !!(window.REVIEW_INBOX);
   return `<div class="card"><h2>送出</h2>
