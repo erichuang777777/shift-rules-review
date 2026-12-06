@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>實際班表 vs 系統排的班表</title>
+<style>
+:root{--ink:#1f2933;--mute:#616e7c;--line:#d9dee4;--bg:#eef1f5;--card:#fff;--accent:#2d4a6e;--diff:#ffe1a8;--diffb:#d98e04;--note:#5b4bb7;--warn:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6}
+header{background:var(--accent);color:#fff;padding:12px 16px 0}
+header h1{font-size:18px;margin:0 0 8px;font-weight:600}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{font:inherit;font-size:15px;background:none;border:0;color:#ffffffb0;padding:8px 14px 10px;border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:#fff;border-bottom-color:#fff;font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--card);border-radius:12px;box-shadow:0 1px 6px #1f293314;padding:16px 18px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 6px}
+.muted{color:var(--mute);font-size:14px}
+.warn{color:var(--warn)}
+button.b{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+button.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+textarea,input[type=password],input[type=text]{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+textarea{min-height:3.4em;resize:vertical}
+.lock{max-width:420px;margin:60px auto}
+.score{display:flex;gap:12px;flex-wrap:wrap}
+.score div{flex:1;min-width:140px;background:#f4f6f9;border-radius:8px;padding:10px 12px}
+.score b{display:block;font-size:22px}
+.gap{border-top:1px solid var(--line);padding:10px 0}
+.gap:first-of-type{border-top:0}
+.gap .h{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.gap .rid{font-weight:700;color:var(--accent);min-width:3em}
+.gap .n{font-size:14px;color:var(--mute)}
+.views{display:flex;gap:6px;margin:8px 0}
+.views button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.legend{font-size:13px;color:var(--mute);display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.wrap{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:8px}
+table.g{border-collapse:separate;border-spacing:0;font-size:13px}
+table.g th,table.g td{border-right:1px solid #eef0f3;border-bottom:1px solid #eef0f3;padding:0;text-align:center;min-width:42px;height:38px;background:#fff}
+table.g thead th{position:sticky;top:0;z-index:2;background:#f4f6f9;font-weight:600;line-height:1.2;cursor:pointer}
+table.g thead th.we{color:#b42318}
+table.g th.nm{position:sticky;left:0;z-index:1;background:#f8f9fb;text-align:left;padding:0 8px;min-width:88px;white-space:nowrap}
+table.g thead th.nm{z-index:3}
+table.g td{cursor:default;line-height:1.15}
+table.g td.d{background:var(--diff);cursor:pointer;box-shadow:inset 0 0 0 1px var(--diffb)}
+table.g td.d:hover{filter:brightness(.95)}
+table.g td .e{display:block;font-size:11px;color:#7a4b00}
+table.g td.wish{font-weight:700;color:#1d4ed8}
+table.g td.has{box-shadow:inset 0 0 0 2px var(--note)}
+table.g td.sel{outline:3px solid var(--accent);outline-offset:-3px}
+table.g tr.cnt th,table.g tr.cnt td{background:#f4f6f9;font-size:12px}
+table.g tr.cnt td.bad{color:var(--warn);font-weight:700}
+.panel{position:sticky;bottom:0;z-index:5;background:#fff;border-top:3px solid var(--accent);box-shadow:0 -4px 14px #1f293324;padding:14px 18px;margin:0 -16px}
+.panel .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{font:inherit;font-size:14px;padding:4px 10px;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.chips button.on{background:var(--note);color:#fff;border-color:var(--note)}
+.notes .it{border-top:1px solid var(--line);padding:8px 0;font-size:15px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header><h1 id="h1">實際班表 vs 系統排的班表</h1><nav id="nav"></nav></header>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+<script src="../config.js"></script>
+<script>
+// 資料加密存放（AES-GCM，金鑰由密碼經 PBKDF2 產生）；網頁公開，沒有密碼只看得到亂碼
+const KEY = 'compare-review-v1';
+const LET = {D: '白', E: '小', N: '大', Z: '例', O: '休', Y: '年', S: '支', X: 'T', '.': ''};
+const REASONS = ['同仁要求／要假', '人力不夠或支援需求', '臨時請假、調班', '新人或搭配考量', '實際排錯了', '系統規則有錯或不足', '其他'];
+const EMBED = new URLSearchParams(location.search).has('embed');
+let D = null, ym = null, view = 'diff', sel = null, N = loadNotes();
+
+function loadNotes(){ try { return JSON.parse(localStorage.getItem(KEY)) || {cells: {}, gaps: {}, months: {}, who: ''}; } catch (e) { return {cells: {}, gaps: {}, months: {}, who: ''}; } }
+function save(){ N.at = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify(N)); if (D) localStorage.setItem('compare-summary', summary()); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 2000); }
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function unlock(){
+  const pw = document.getElementById('pw').value;
+  const msg = document.getElementById('msg'); msg.textContent = '解密中…';
+  try {
+    const enc = await (await fetch('data.enc.json', {cache: 'no-store'})).json();
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64(enc.salt), iterations: enc.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(enc.iv)}, key, b64(enc.data));
+    D = JSON.parse(new TextDecoder().decode(plain));
+    sessionStorage.setItem('cmp-pw', pw);
+    ym = Object.keys(D.months)[0]; render();
+  } catch (e) { msg.textContent = '密碼不對，或資料讀不到。'; }
+}
+function lockView(){
+  return `<div class="card lock"><h2>請輸入密碼</h2><p class="muted">這一頁有同仁的班表，內容已加密。</p>
+    <input type="password" id="pw" onkeydown="if(event.key==='Enter')unlock()" autofocus>
+    <p><button class="b p" onclick="unlock()">打開</button> <span id="msg" class="muted"></span></p></div>`;
+}
+
+function render(){
+  const nav = document.getElementById('nav'), m = document.getElementById('main');
+  if (!D) { nav.innerHTML = ''; m.innerHTML = lockView(); return; }
+  nav.innerHTML = Object.keys(D.months).map(k => `<button class="${k === ym ? 'on' : ''}" onclick="ym='${k}';sel=null;document.getElementById('main').innerHTML='';render();window.scrollTo(0,0)">${+k.slice(5)} 月</button>`).join('')
+    + (EMBED ? '' : `<button class="${ym === 'send' ? 'on' : ''}" onclick="ym='send';render()">送出</button>`);
+  const w0 = document.querySelector('.wrap'), keep = w0 ? [w0.scrollLeft, w0.scrollTop] : null, y0 = window.scrollY;
+  m.innerHTML = ym === 'send' ? sendView() : monthView(D.months[ym]);
+  const w1 = document.querySelector('.wrap');   // 重畫後維持原本捲動位置，不要跳回最左邊
+  if (w1 && keep) { w1.scrollLeft = keep[0]; w1.scrollTop = keep[1]; window.scrollTo(0, y0); }
+}
+
+// ---- 每月 ----
+const cellKey = (id, iso) => `${ym}|${id}|${iso}`;
+function monthView(M){
+  const diffs = M.staff.reduce((n, s) => n + s.act.split('').filter((c, i) => c !== s.eng[i] && c !== '.').length, 0);
+  const noted = Object.keys(N.cells).filter(k => k.startsWith(ym + '|') && cellNoted(N.cells[k])).length;
+  return `<div class="card"><h2>${ym.replace('-', ' 年 ')} 月</h2>
+    <p class="muted">用<b>同一批人、同樣的要假和支援</b>，讓系統照目前的規則重排一次，和實際班表比較。橘色格＝兩邊不一樣（共 ${diffs} 格，已寫原因 ${noted} 格）。不用每格都寫，挑您覺得有原因、或系統排錯的寫就好。</p>
+    <div class="score"><div>實際班表扣分<b>${M.actScore}</b></div><div>系統排的扣分<b>${M.engScore}</b></div><div>規則都做到<b>0</b></div></div></div>
+    ${M.miss.length ? `<div class="card"><h2 class="warn">實際班表和硬性規則衝突（系統不會這樣排）</h2>
+      ${M.miss.map(x => `<div class="gap"><div class="h"><b>${esc(x.name)} ${+x.iso.slice(5, 7)}/${+x.iso.slice(8)}</b><span class="n">${esc(x.why)}</span></div>
+        <button class="b" onclick="pick('${x.id}','${x.iso}')">看這一格、寫原因</button></div>`).join('')}</div>` : ''}
+    <div class="card"><h2>差距最大的規則</h2><p class="muted">「實際」比「系統」多很多的規則，可能是實際還有別的考量，或規則訂得太嚴。請寫下可能的原因。</p>
+      ${M.gaps.map(g => { const k = ym + '|' + g.key; return `<div class="gap"><div class="h"><span class="rid">${esc(g.rule)}</span><b>${esc(g.text)}</b>
+        <span class="n">實際 ${g.act} 次、系統 ${g.eng} 次</span></div>
+        <textarea placeholder="可能的原因（可不填）" oninput="N.gaps['${k}']=this.value;save()">${esc(N.gaps[k] || '')}</textarea></div>`; }).join('')}</div>
+    <div class="card"><h2>班表比較</h2>
+      <div class="views">${[['diff', '差異'], ['act', '只看實際'], ['eng', '只看系統']].map(([k, t]) => `<button class="b ${view === k ? 'on' : ''}" onclick="view='${k}';render()">${t}</button>`).join('')}</div>
+      <div class="legend"><span><i class="sw" style="background:var(--diff)"></i>不一樣（上：實際，下：系統）</span><span><b style="color:#1d4ed8">藍字</b>＝同仁要的假</span>
+        <span><i class="sw" style="box-shadow:inset 0 0 0 2px var(--note)"></i>已寫原因</span><span>白＝白班 小＝小夜 大＝大夜 例＝例假 休＝休假 年＝年休 支＝支援 T＝新人</span></div>
+      <div class="wrap">${grid(M)}</div></div>
+    ${sel ? panel(M) : ''}
+    <div class="card"><h2>這個月的整體說明</h2><textarea placeholder="例如：這個月有人長假、新人多…" oninput="N.months['${ym}']=this.value;save()">${esc(N.months[ym] || '')}</textarea></div>`;
+}
+function grid(M){
+  const wd = iso => new Date(iso + 'T00:00:00').getDay();
+  let h = `<table class="g"><thead><tr><th class="nm">姓名</th>${M.days.map(iso => `<th class="${[0, 6].includes(wd(iso)) ? 'we' : ''}">${+iso.slice(8)}<br>${'日一二三四五六'[wd(iso)]}</th>`).join('')}</tr></thead><tbody>`;
+  M.staff.forEach(s => {
+    h += `<tr><th class="nm">${esc(s.name)}<br><span class="muted">${esc(s.pref)}</span></th>`;
+    M.days.forEach((iso, i) => {
+      const a = s.act[i], e = s.eng[i], diff = a !== e && a !== '.', k = cellKey(s.id, iso);
+      const cls = [diff && view === 'diff' ? 'd' : '', s.wish[i] ? 'wish' : '', cellNoted(N.cells[k]) ? 'has' : '', sel && sel.id === s.id && sel.iso === iso ? 'sel' : ''].join(' ');
+      const show = view === 'eng' ? s.engRaw[i] : s.actRaw[i];
+      h += `<td class="${cls}" ${diff ? `onclick="pick('${s.id}','${iso}')"` : ''} title="${esc(s.actRaw[i])}${diff ? ' → 系統：' + esc(s.engRaw[i]) : ''}">${esc(short(show))}${diff && view === 'diff' ? `<span class="e">${esc(short(s.engRaw[i]))}</span>` : ''}</td>`;
+    });
+    h += '</tr>';
+  });
+  ['D', 'E', 'N'].forEach(g => {
+    h += `<tr class="cnt"><th class="nm">${{D: '白班', E: '小夜', N: '大夜'}[g]}人數<br><span class="muted">實際／系統</span></th>${M.days.map((iso, i) => {
+      const a = M.staff.filter(s => s.act[i] === g).length, e = M.staff.filter(s => s.eng[i] === g).length;
+      return `<td class="${a !== e ? 'bad' : ''}">${a}<br>${e}</td>`; }).join('')}</tr>`;
+  });
+  return h + '</tbody></table>';
+}
+const short = raw => (raw || '').replace(/\s.*$/, '').slice(0, 6);
+function cellNoted(c){ return c && ((c.reasons || []).length || (c.text || '').trim()); }
+function pick(id, iso){ sel = {id, iso}; render(); const p = document.getElementById('panel'); if (p) p.scrollIntoView({block: 'nearest'}); }
+function panel(M){
+  const s = M.staff.find(x => x.id === sel.id), i = M.days.indexOf(sel.iso), k = cellKey(sel.id, sel.iso), c = N.cells[k] || {};
+  const prev = Math.max(0, i - 3), around = M.days.slice(prev, i + 4).map((iso, j) => `${+iso.slice(8)}日 ${esc(short(s.actRaw[prev + j]) || '—')}／${esc(short(s.engRaw[prev + j]) || '—')}`).join('　');
+  return `<div class="panel" id="panel"><div class="top"><h2>${esc(s.name)}　${+sel.iso.slice(5, 7)}/${+sel.iso.slice(8)}：實際 <b>${esc(s.actRaw[i] || '空白')}</b>　系統 <b>${esc(s.engRaw[i] || '空白')}</b>${s.wish[i] ? '　<span style="color:#1d4ed8">（同仁要假）</span>' : ''}</h2>
+    <button class="b" onclick="sel=null;render()">關閉</button></div>
+    <div class="muted">前後幾天（實際／系統）：${around}</div>
+    <div class="chips">${REASONS.map(r => `<button class="${(c.reasons || []).includes(r) ? 'on' : ''}" onclick="toggleReason('${k}','${r}')">${r}</button>`).join('')}</div>
+    <textarea id="ct" placeholder="原因或說明（可不填）" oninput="setCell('${k}','text',this.value)">${esc(c.text || '')}</textarea></div>`;
+}
+function setCell(k, f, v){ const c = N.cells[k] = N.cells[k] || {}; c[f] = v; save(); }
+function toggleReason(k, r){
+  const c = N.cells[k] = N.cells[k] || {}; c.reasons = c.reasons || [];
+  c.reasons = c.reasons.includes(r) ? c.reasons.filter(x => x !== r) : c.reasons.concat(r); save();
+  const t = document.getElementById('ct'), v = t ? t.value : ''; render(); const t2 = document.getElementById('ct'); if (t2) t2.value = v;
+}
+
+// ---- 送出 ----
+function summary(){
+  const L = [`【實際 vs 系統班表比較】審閱人：${N.who || '（未填）'}　${new Date().toLocaleString('zh-TW')}　資料版本 ${D.version}`];
+  Object.entries(D.months).forEach(([y, M]) => {
+    const lines = [];
+    if ((N.months[y] || '').trim()) lines.push('整體說明：' + N.months[y].trim());
+    M.gaps.forEach(g => { const t = (N.gaps[y + '|' + g.key] || '').trim(); if (t) lines.push(`${g.rule} ${g.text}（實際 ${g.act}、系統 ${g.eng}）：${t}`); });
+    Object.entries(N.cells).filter(([k, c]) => k.startsWith(y + '|') && cellNoted(c)).sort().forEach(([k, c]) => {
+      const [, id, iso] = k.split('|'), s = M.staff.find(x => x.id === id), i = M.days.indexOf(iso);
+      if (!s) return;
+      lines.push(`${s.name} ${+iso.slice(5, 7)}/${+iso.slice(8)} 實際 ${s.actRaw[i] || '空白'}、系統 ${s.engRaw[i] || '空白'}：${[(c.reasons || []).join('、'), (c.text || '').trim()].filter(Boolean).join('；')}`);
+    });
+    if (lines.length) L.push('', `== ${y} ==`, ...lines);
+  });
+  return L.join('\n');
+}
+function sendView(){
+  const can = !!(window.REVIEW_INBOX);
+  return `<div class="card"><h2>送出</h2>
+    <label class="muted">審閱人</label><input type="text" value="${esc(N.who || '')}" placeholder="您的姓名" oninput="N.who=this.value;save()">
+    <p style="margin-top:12px">${can ? '<button class="b p" onclick="submitInbox()">送出（存回系統）</button> ' : ''}<button class="b ${can ? '' : 'p'}" onclick="copyText()">複製結果（貼到 LINE）</button> <button class="b" onclick="download()">下載檔案</button></p>
+    <p class="muted">內容自動存在這台裝置，可以分好幾次寫完。</p></div>
+    <div class="card"><h2>目前寫了這些</h2><pre style="white-space:pre-wrap;font:inherit">${esc(summary())}</pre></div>`;
+}
+async function copyText(){ const t = summary(); try { await navigator.clipboard.writeText(t); toast('已複製，可以貼到 LINE'); } catch (e) { prompt('請全選後複製：', t); } }
+function download(){
+  const blob = new Blob([JSON.stringify({kind: 'compare', version: D.version, ...N, summary: summary()}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `班表比較_${(N.who || '未署名').replace(/[\\/:*?"<>|]/g, '')}_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+}
+async function submitInbox(){
+  if (!(N.who || '').trim()) return toast('請先填審閱人');
+  try {
+    const pw = sessionStorage.getItem('cmp-pw') || '';
+    const r = await fetch(window.REVIEW_INBOX, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Review-Key': await keyOf(pw)},
+      body: JSON.stringify({kind: 'compare', version: D.version, who: N.who, notes: N, summary: summary()})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    toast('已送出，謝謝！');
+  } catch (e) { alert('送出失敗：' + e.message + '\n請改用「複製結果」或「下載檔案」。'); }
+}
+async function keyOf(pw){ const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('review-inbox:' + pw)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+
+if (EMBED) { document.getElementById('h1').style.display = 'none'; document.querySelector('header').style.paddingTop = '4px'; }
+(async () => { const pw = sessionStorage.getItem('cmp-pw'); render(); if (pw) { document.getElementById('pw').value = pw; unlock(); } })();
+</script>
+</body>
+</html>
