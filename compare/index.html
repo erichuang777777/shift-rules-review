@@ -90,6 +90,7 @@ async function unlock(){
     const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(enc.iv)}, key, b64(enc.data));
     D = JSON.parse(new TextDecoder().decode(plain));
     sessionStorage.setItem('cmp-pw', pw);
+    localStorage.setItem('compare-summary', summary());   // 打開就先存一份（含全部差異），總覽頁可以一起複製
     ym = Object.keys(D.months)[0]; render();
   } catch (e) { msg.textContent = '密碼不對，或資料讀不到。'; }
 }
@@ -207,7 +208,13 @@ function summary(){
       if (!s) return;
       lines.push(`${s.name} ${+iso.slice(5, 7)}/${+iso.slice(8)} 實際 ${s.actRaw[i] || '空白'}、系統 ${s.engRaw[i] || '空白'}：${[(c.reasons || []).join('、'), (c.text || '').trim()].filter(Boolean).join('；')}`);
     });
-    if (lines.length) L.push('', `== ${y} ==`, ...lines);
+    // 全部差異：每人一行，「日 實際→系統」；有寫原因的格子加 ★
+    const diff = M.staff.map(s => {
+      const xs = M.days.map((iso, i) => (s.act[i] !== s.eng[i] && s.act[i] !== '.') ? `${+iso.slice(8)}日${short(s.actRaw[i])}→${short(s.engRaw[i]) || '空白'}${cellNoted(N.cells[y + '|' + s.id + '|' + iso]) ? '★' : ''}` : '').filter(Boolean);
+      return xs.length ? `${s.name}（${xs.length}）：${xs.join('、')}` : '';
+    }).filter(Boolean);
+    lines.push(`班表差異（實際→系統，共 ${M.staff.reduce((n, s) => n + s.act.split('').filter((c, i) => c !== s.eng[i] && c !== '.').length, 0)} 格；★＝有寫原因）`, ...diff);
+    L.push('', `== ${y} ==`, ...lines);
   });
   return L.join('\n');
 }

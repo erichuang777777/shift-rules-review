@@ -250,7 +250,7 @@ function viewAll(){
     <div class="btns" style="margin-top:14px">${window.REVIEW_INBOX ? '<button class="p" onclick="submitInbox()">送出（存回系統）</button>' : ''}<button class="${window.REVIEW_INBOX ? '' : 'p'}" onclick="shareLine()">用 LINE 傳送</button><button onclick="copyText()">複製結果</button><button onclick="downloadJson()">下載檔案</button>
       <button onclick="document.getElementById('imp').click()">匯入檔案</button></div>
     <p class="muted">內容自動存在這台裝置；換裝置時可以先「下載檔案」，再到另一台「匯入檔案」。</p>
-    <p class="muted">「班表比較」分頁寫的原因，也會一起複製、送出。</p></div>
+    <p class="muted">「班表比較」的全部差異格子和寫的原因，也會一起複製、送出（要先在「班表比較」輸入密碼打開過一次）。</p></div>
   <h2>目前寫的內容（會傳出去的就是這些）</h2>
   <div class="card"><pre style="white-space:pre-wrap;font:inherit;font-size:15px;margin:0">${esc(summary())}</pre></div>
   <h2>全部規則（點一下可以回去改）</h2><div class="list">${rows}</div>`;
