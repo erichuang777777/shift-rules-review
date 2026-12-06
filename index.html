@@ -62,6 +62,9 @@ h2{font-size:17px;margin:20px 0 8px}
 .added{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:10px}
 .added .sec{margin-bottom:4px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:9}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chips button{font:inherit;font-size:15px;padding:6px 12px;border-radius:16px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.chips button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .hidden{display:none}
 </style>
 </head>
@@ -179,26 +182,50 @@ function cmpCount(){ const c = cmpNotes(); if (!c) return 0; const ok = v => v &
   return Object.values(c.cells || {}).filter(ok).length + Object.values(c.gaps || {}).filter(v => (v || '').trim()).length + Object.values(c.months || {}).filter(v => (v || '').trim()).length; }
 function cmpNotes(){ try { return JSON.parse(localStorage.getItem('compare-review-v1')); } catch (e) { return null; } }
 
-// ---- 新增規則（另外放） ----
+// ---- 新增規則：用填空引導把「心裡的規則」寫出來 ----
+const WHEN = ['每天', '平日', '週六日', '國定假日', '人多的時候', '人少的時候', '換月的時候', '特定的人請假時'];
+const WHO = ['所有人', 'leader', '新人', '資深的人', '上白班的人', '上小夜的人', '上大夜的人', '去支援的人', '特定的人（請寫在下面）'];
+const LEVEL = [['must', '一定要（不能違反）'], ['try', '盡量（可以為了人力讓步）'], ['case', '看情況（請在原因說明）']];
+let draft = {when: [], who: [], whenTxt: '', whoTxt: '', what: '', why: '', level: '', except: '', example: ''};
+function draftText(d){
+  const when = d.when.concat(d.whenTxt.trim() ? [d.whenTxt.trim()] : []).join('、');
+  const who = d.who.concat(d.whoTxt.trim() ? [d.whoTxt.trim()] : []).join('、');
+  return `${when ? '當' + when + '，' : ''}${who || ''}${d.what.trim()}${d.level ? `（${{must: '一定要', try: '盡量', case: '看情況'}[d.level]}）` : ''}`;
+}
+function chipRow(list, key){
+  return `<div class="chips">${list.map(x => `<button class="${draft[key].includes(x) ? 'on' : ''}" onclick="toggleDraft('${key}','${x}')">${x}</button>`).join('')}</div>`;
+}
+function toggleDraft(key, x){ draft[key] = draft[key].includes(x) ? draft[key].filter(v => v !== x) : draft[key].concat(x); render(); }
+function setDraft(key, v){ draft[key] = v; const p = document.getElementById('preview'); if (p) p.textContent = draftText(draft) || '（還沒寫）'; }
 function viewAdd(){
+  const inp = (key, ph) => `<textarea oninput="setDraft('${key}',this.value)" placeholder="${ph}">${esc(draft[key])}</textarea>`;
   return `<div class="card">
-    <h2 style="margin-top:0">新增一條規則</h2>
-    <p class="muted">覺得還有規則沒列到（例如實際排班會考慮、但上面沒寫的），請寫在這裡。</p>
-    <label class="f">屬於哪一類</label>
-    <select id="na_sec">${SECTIONS.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('')}<option value="X">其他</option></select>
-    <label class="f">規則內容</label><textarea id="na_text" placeholder="例：週一白班至少 7 人，因為開刀病人多"></textarea>
-    <label class="f">原因或例子（可不填）</label><textarea id="na_note"></textarea>
-    <div class="navbtn"><button class="next" onclick="addRule()">加入</button></div></div>
+    <h2 style="margin-top:0">把心裡的規則寫出來</h2>
+    <p class="muted">很多排班的考量平常不會說出口。想不到的話，可以回想：<b>上個月有沒有哪一格是您特別改過的？為什麼改？</b>
+      常見的例子：誰和誰不要同一班、新人要跟誰搭、某人只能上某種班、哪幾天病人特別多、家裡有狀況的人怎麼排。</p>
+    <label class="f">1. 什麼時候？（可以選好幾個）</label>${chipRow(WHEN, 'when')}
+    <input type="text" placeholder="其他情況，例：週一開刀多" value="${esc(draft.whenTxt)}" oninput="setDraft('whenTxt',this.value)">
+    <label class="f">2. 對誰？</label>${chipRow(WHO, 'who')}
+    <input type="text" placeholder="特定的人或其他對象" value="${esc(draft.whoTxt)}" oninput="setDraft('whoTxt',this.value)">
+    <label class="f">3. 要怎麼排？</label>${inp('what', '例：白班至少 7 人／不要連上大夜超過 3 天／優先放假')}
+    <label class="f">4. 有多嚴格？</label>
+    <div class="chips">${LEVEL.map(([k, t]) => `<button class="${draft.level === k ? 'on' : ''}" onclick="draft.level=draft.level==='${k}'?'':'${k}';render()">${t}</button>`).join('')}</div>
+    <label class="f">5. 為什麼？</label>${inp('why', '原因，讓之後的人也看得懂')}
+    <label class="f">6. 有沒有例外？（可不填）</label>${inp('except', '例：人力不夠時可以不照這條')}
+    <label class="f">7. 舉一個實際的例子（可不填）</label>${inp('example', '例：11 月第二週，因為…所以…')}
+    <div class="info" style="margin-top:14px"><b>這條規則會寫成</b><span id="preview">${esc(draftText(draft) || '（還沒寫）')}</span></div>
+    <div class="navbtn"><button class="next" onclick="addRule()">加入這條規則</button></div></div>
     <h2>已新增 ${R.added.length} 條</h2>
-    ${R.added.length ? R.added.map(a => `<div class="added"><div class="sec">${esc(a.sec === 'X' ? '其他' : secTitle(a.sec))}</div>
-      <div>${esc(a.text)}</div>${a.note ? `<div class="muted">原因：${esc(a.note)}</div>` : ''}
+    ${R.added.length ? R.added.map(a => `<div class="added"><div>${esc(a.text)}</div>
+      ${a.why ? `<div class="muted">原因：${esc(a.why)}</div>` : ''}${a.except ? `<div class="muted">例外：${esc(a.except)}</div>` : ''}${a.example ? `<div class="muted">例子：${esc(a.example)}</div>` : ''}${a.note ? `<div class="muted">原因：${esc(a.note)}</div>` : ''}
       <div class="btns" style="margin-top:6px"><button onclick="removeAdded('${a.id}')">刪除</button></div></div>`).join('') : '<p class="muted">還沒有。</p>'}`;
 }
 function addRule(){
-  const text = document.getElementById('na_text').value.trim();
-  if (!text) return toast('請先寫規則內容');
-  const sec = document.getElementById('na_sec').value, note = document.getElementById('na_note').value.trim();
-  R.added.push({id: 'n' + Date.now(), sec, text, note, isNew: true}); save(); render(); toast('已加入');
+  if (!draft.what.trim()) return toast('請先寫「要怎麼排」');
+  if (!draft.level) return toast('請選「有多嚴格」');
+  R.added.push({id: 'n' + Date.now(), sec: 'X', isNew: true, text: draftText(draft), ...draft, why: draft.why.trim(), except: draft.except.trim(), example: draft.example.trim()});
+  draft = {when: [], who: [], whenTxt: '', whoTxt: '', what: '', why: '', level: '', except: '', example: ''};
+  save(); render(); toast('已加入');
 }
 function removeAdded(id){ if (!confirm('刪除這條新增的規則？')) return; R.added = R.added.filter(a => a.id !== id); save(); render(); }
 
@@ -243,7 +270,7 @@ function summary(){
     });
     if (lines.length) L.push('', s.title, ...lines);
   });
-  if (R.added.length) L.push('', '新增規則', ...R.added.map((a, i) => `新增${i + 1}（${a.sec === 'X' ? '其他' : secTitle(a.sec)}）：${a.text}${a.note ? `\n  原因：${a.note}` : ''}`));
+  if (R.added.length) L.push('', '新增規則', ...R.added.map((a, i) => `新增${i + 1}：${a.text}` + [['原因', a.why || a.note], ['例外', a.except], ['例子', a.example]].filter(x => x[1]).map(([k, v]) => `\n  ${k}：${v}`).join('')));
   const ans = QUESTIONS.filter(q => (R.answers[q.n] || '').trim());
   if (ans.length) L.push('', '待確認問題', ...ans.map(q => `問題 ${q.n}：${R.answers[q.n].trim()}`));
   const todo = STEPS.filter(st => !stepDone(st)).map(st => st.type === 'rule' ? st.r.id : '問題' + st.q.n);
