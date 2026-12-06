@@ -198,8 +198,9 @@ function viewPref(){
     <div class="btns"><button class="p" onclick="go('all')">選好了，到「總覽與送出」</button></div>`;
 }
 function viewCmp(){ return `<iframe src="compare/?embed=1" title="班表比較" style="display:block;width:100%;height:calc(100vh - 92px);border:0"></iframe>`; }
-function cmpCount(){ const c = cmpNotes(); if (!c) return 0; const ok = v => v && ((v.reasons || []).length || (v.text || '').trim());
-  return Object.values(c.cells || {}).filter(ok).length + Object.values(c.gaps || {}).filter(v => (v || '').trim()).length + Object.values(c.months || {}).filter(v => (v || '').trim()).length + Object.values(c.cases || {}).filter(ok).length; }
+function cmpCount(){ const c = cmpNotes(); if (!c) return 0; const ok = v => v && ((v.reasons || []).length || (v.pick || []).length || v.rule || (v.text || '').trim());
+  return Object.values(c.cells || {}).filter(ok).length + Object.values(c.gaps || {}).filter(v => (v || '').trim()).length + Object.values(c.months || {}).filter(v => (v || '').trim()).length + Object.values(c.cases || {}).filter(ok).length
+    + Object.values(c.bal || {}).filter(b => Object.keys(b || {}).length).length; }   // 案例選了選項、年休天數填了也算
 function cmpNotes(){ try { return JSON.parse(localStorage.getItem('compare-review-v1')); } catch (e) { return null; } }
 
 // ---- 新增規則：用填空引導把「心裡的規則」寫出來 ----
