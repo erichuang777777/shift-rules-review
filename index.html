@@ -179,7 +179,7 @@ function jump(i){ R.pos = i; tab = 'review'; save(); render(); }
 // ---- 班表比較（11、12 月實際 vs 系統排的；資料加密，要密碼） ----
 function viewCmp(){ return `<iframe src="compare/?embed=1" title="班表比較" style="display:block;width:100%;height:calc(100vh - 92px);border:0"></iframe>`; }
 function cmpCount(){ const c = cmpNotes(); if (!c) return 0; const ok = v => v && ((v.reasons || []).length || (v.text || '').trim());
-  return Object.values(c.cells || {}).filter(ok).length + Object.values(c.gaps || {}).filter(v => (v || '').trim()).length + Object.values(c.months || {}).filter(v => (v || '').trim()).length; }
+  return Object.values(c.cells || {}).filter(ok).length + Object.values(c.gaps || {}).filter(v => (v || '').trim()).length + Object.values(c.months || {}).filter(v => (v || '').trim()).length + Object.values(c.cases || {}).filter(ok).length; }
 function cmpNotes(){ try { return JSON.parse(localStorage.getItem('compare-review-v1')); } catch (e) { return null; } }
 
 // ---- 新增規則：用填空引導把「心裡的規則」寫出來 ----

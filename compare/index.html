@@ -74,7 +74,7 @@ const REASONS = ['同仁要求／要假', '人力不夠或支援需求', '臨時
 const EMBED = new URLSearchParams(location.search).has('embed');
 let D = null, ym = null, view = 'diff', sel = null, N = loadNotes();
 
-function loadNotes(){ try { return JSON.parse(localStorage.getItem(KEY)) || {cells: {}, gaps: {}, months: {}, who: ''}; } catch (e) { return {cells: {}, gaps: {}, months: {}, who: ''}; } }
+function loadNotes(){ let n; try { n = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} return {cells: {}, gaps: {}, months: {}, cases: {}, who: '', ...(n || {})}; }
 function save(){ N.at = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify(N)); if (D) localStorage.setItem('compare-summary', summary()); }
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 2000); }
@@ -118,6 +118,9 @@ function monthView(M){
   return `<div class="card"><h2>${ym.replace('-', ' 年 ')} 月</h2>
     <p class="muted">用<b>同一批人、同樣的要假和支援</b>，讓系統照目前的規則重排一次，和實際班表比較。橘色格＝兩邊不一樣（共 ${diffs} 格，已寫原因 ${noted} 格）。不用每格都寫，挑您覺得有原因、或系統排錯的寫就好。</p>
     <div class="score"><div>實際班表扣分<b>${M.actScore}</b></div><div>系統排的扣分<b>${M.engScore}</b></div><div>規則都做到<b>0</b></div></div></div>
+    ${(M.cases || []).length ? `<div class="card"><h2>案例問答（${(M.cases || []).filter(c => caseDone(N.cases[ym + '|' + c.id])).length}／${M.cases.length}）</h2>
+      <p class="muted">這些是實際班表裡和規則不一樣的地方。請選原因，並告訴我們這是<b>每次都會這樣（是一條規則）</b>，還是<b>這次特殊</b>。是規則的話，請把規則寫下來。</p>
+      ${M.cases.map(c => caseHtml(c)).join('')}</div>` : ''}
     ${M.miss.length ? `<div class="card"><h2 class="warn">實際班表和硬性規則衝突（系統不會這樣排）</h2>
       ${M.miss.map(x => `<div class="gap"><div class="h"><b>${esc(x.name)} ${+x.iso.slice(5, 7)}/${+x.iso.slice(8)}</b><span class="n">${esc(x.why)}</span></div>
         <button class="b" onclick="pick('${x.id}','${x.iso}')">看這一格、寫原因</button></div>`).join('')}</div>` : ''}
@@ -153,6 +156,22 @@ function grid(M){
   });
   return h + '</tbody></table>';
 }
+function caseDone(v){ return v && ((v.pick || []).length || (v.text || '').trim()); }
+function caseHtml(c){
+  const k = ym + '|' + c.id, v = N.cases[k] || {};
+  return `<div class="gap"><div class="h"><span class="rid">${esc(c.kind)}</span><b style="flex:1">${esc(c.text)}</b>
+      ${c.staff && c.iso ? `<button class="b" onclick="pick('${c.staff}','${c.iso}')">看班表</button>` : ''}</div>
+    <div class="chips">${c.choices.map(x => `<button class="${(v.pick || []).includes(x) ? 'on' : ''}" onclick="caseToggle('${k}','pick','${esc(x)}')">${esc(x)}</button>`).join('')}</div>
+    <div class="chips">${[['always', '每次都會這樣（是規則）'], ['once', '這次特殊']].map(([r, txt]) => `<button class="${v.rule === r ? 'on' : ''}" onclick="caseToggle('${k}','rule','${r}')">${txt}</button>`).join('')}</div>
+    <textarea placeholder="${v.rule === 'always' ? '請把規則寫下來：什麼時候、對誰、要怎麼排、為什麼' : '說明（可不填）'}" oninput="caseSet('${k}',this.value)">${esc(v.text || '')}</textarea></div>`;
+}
+function caseToggle(k, f, x){
+  const v = N.cases[k] = N.cases[k] || {};
+  if (f === 'rule') v.rule = v.rule === x ? '' : x;
+  else { v.pick = v.pick || []; v.pick = v.pick.includes(x) ? v.pick.filter(y => y !== x) : v.pick.concat(x); }
+  save(); render();
+}
+function caseSet(k, val){ (N.cases[k] = N.cases[k] || {}).text = val; save(); }
 const short = raw => (raw || '').replace(/\s.*$/, '').slice(0, 6);
 function cellNoted(c){ return c && ((c.reasons || []).length || (c.text || '').trim()); }
 function pick(id, iso){ sel = {id, iso}; render(); const p = document.getElementById('panel'); if (p) p.scrollIntoView({block: 'nearest'}); }
@@ -178,6 +197,8 @@ function summary(){
   Object.entries(D.months).forEach(([y, M]) => {
     const lines = [];
     if ((N.months[y] || '').trim()) lines.push('整體說明：' + N.months[y].trim());
+    (M.cases || []).forEach(c => { const v = N.cases[y + '|' + c.id]; if (!caseDone(v) && !(v && v.rule)) return;
+      lines.push(`[案例] ${c.text}\n  → ${[(v.pick || []).join('、'), v.rule === 'always' ? '每次都會這樣（是規則）' : v.rule === 'once' ? '這次特殊' : '', (v.text || '').trim()].filter(Boolean).join('；')}`); });
     M.gaps.forEach(g => { const t = (N.gaps[y + '|' + g.key] || '').trim(); if (t) lines.push(`${g.rule} ${g.text}（實際 ${g.act}、系統 ${g.eng}）：${t}`); });
     Object.entries(N.cells).filter(([k, c]) => k.startsWith(y + '|') && cellNoted(c)).sort().forEach(([k, c]) => {
       const [, id, iso] = k.split('|'), s = M.staff.find(x => x.id === id), i = M.days.indexOf(iso);
