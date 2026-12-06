@@ -265,9 +265,10 @@ function viewAll(){
   }).join('');
   return `<div class="card">
     <h2 style="margin-top:0">送出審閱結果</h2>
+    <p><b>全部寫完後：</b>按下方「一鍵複製全部回答」→ 打開 LINE 傳給負責排班系統的人，在聊天室長按「貼上」送出就好。①②③ 和年休天數都會一起帶出去。</p>
     <p>① 規則定義：已完成 <b>${n}</b>／${STEPS.length} 條<br>② 班表疑問：寫了 <b>${cmpCount()}</b> 項<br>③ 強弱偏好：選了 <b>${prefDone()}</b>／${PREFS.length} 項<br>新增規則 <b>${R.added.length}</b> 條</p>
     <label class="f">審閱人</label><input type="text" value="${esc(R.who || '')}" placeholder="您的姓名" oninput="R.who=this.value;save()">
-    <div class="btns" style="margin-top:14px">${window.REVIEW_INBOX ? '<button class="p" onclick="submitInbox()">送出（存回系統）</button>' : ''}<button class="${window.REVIEW_INBOX ? '' : 'p'}" onclick="shareLine()">用 LINE 傳送</button><button onclick="copyText()">複製結果</button><button onclick="downloadJson()">下載檔案</button>
+    <div class="btns" style="margin-top:14px">${window.REVIEW_INBOX ? '<button class="p" onclick="submitInbox()">送出（存回系統）</button>' : ''}<button class="${window.REVIEW_INBOX ? '' : 'p'}" onclick="copyText()" style="font-size:18px;padding:12px 22px">一鍵複製全部回答</button><button onclick="shareLine()">用 LINE 傳送</button><button onclick="downloadJson()">下載檔案</button>
       <button onclick="document.getElementById('imp').click()">匯入檔案</button></div>
     <p class="muted">內容自動存在這台裝置；換裝置時可以先「下載檔案」，再到另一台「匯入檔案」。</p>
     <p class="muted">「班表比較」的全部差異格子和寫的原因，也會一起複製、送出（要先在「班表比較」輸入密碼打開過一次）。</p></div>
@@ -327,8 +328,13 @@ async function shareLine(){
 }
 async function copyText(){
   const t = summary();
-  try { await navigator.clipboard.writeText(t); toast('已複製，可以貼到 LINE'); }
-  catch (e) { prompt('請全選後複製：', t); }
+  try { await navigator.clipboard.writeText(t); toast('已複製全部回答，請到 LINE 貼上'); return; } catch (e) {}
+  // 有些手機瀏覽器不給直接複製：改用選取文字的方式
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+  const ok = document.execCommand && document.execCommand('copy'); ta.remove();
+  if (ok) toast('已複製全部回答，請到 LINE 貼上');
+  else alert('這台手機不能自動複製。請把下面「目前寫的內容」整段長按選取、複製後貼到 LINE。');
 }
 function downloadJson(){
   const blob = new Blob([JSON.stringify({version: RULES_VERSION, ...R, compare: cmpNotes(), summary: summary()}, null, 2)], {type: 'application/json'});
