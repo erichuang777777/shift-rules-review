@@ -84,6 +84,12 @@ const DEC = {agree: '同意', edit: '要修改', delete: '刪除這條', discuss
 const TABS = [['review', '逐條審閱'], ['cmp', '班表比較'], ['add', '新增規則'], ['all', '總覽與送出']];
 const secTitle = id => (SECTIONS.find(s => s.id === id) || {}).title || '';
 let R = load(), tab = 'review', hint = '';
+// 規則依回答改寫後（rev 變了）：舊的決定移到 old，要再確認一次；已照修改內容改好的（改成的文字＝現在的規則）當作同意
+RULES.forEach(r => {
+  const v = R.rules[r.id]; if (!v || !v.d) return;
+  if (v.d === 'edit' && (v.edit || '').trim() === r.text) { v.d = 'agree'; v.edit = undefined; v.rev = r.rev; return; }
+  if (r.rev && v.rev !== r.rev) { v.old = {d: v.d, edit: v.edit, note: v.note}; v.d = v.edit = v.note = undefined; }
+});
 
 function load(){
   try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.rules) return {pos: 0, added: [], answers: {}, ...r}; } catch (e) {}
@@ -139,6 +145,7 @@ function ruleCard(r){
   return `<div class="card">
     <div class="sec">${esc(secTitle(r.sec))}</div>
     <span class="rid">${esc(r.id)}</span>
+    ${r.rev && v.old ? `<div class="info" style="border-left:4px solid #e0a800"><b>12/6 依您的回答改寫了，請再確認一次</b>您上次：${esc(ST_TXT[v.old.d] || '')}${v.old.edit ? '，改成「' + esc(v.old.edit) + '」' : ''}${v.old.note ? '，' + esc(v.old.note) : ''}</div>` : r.rev && !v.d ? `<div class="info" style="border-left:4px solid #e0a800"><b>12/6 依您的回答新增或修改</b>請確認寫得對不對。</div>` : ''}
     <p class="text">${esc(r.text)}</p>
     ${r.setting ? `<div class="info"><b>系統目前的做法</b>${esc(r.setting)}</div>` : ''}
     ${r.actual ? `<div class="info"><b>和 9～12 月實際班表比較</b>${esc(r.actual)}</div>` : ''}
@@ -165,7 +172,7 @@ function navBtns(more = ''){
 }
 function upd(){ const b = document.getElementById('nextBtn'); if (b) b.disabled = !stepDone(STEPS[R.pos]); }
 function decide(id, d){
-  const v = rv(id); v.d = d; save(); hint = '';
+  const v = rv(id); v.d = d; v.rev = (RULES.find(r => r.id === id) || {}).rev; save(); hint = '';
   if (d === 'agree') { render(); setTimeout(() => { if (STEPS[R.pos].type === 'rule' && STEPS[R.pos].r.id === id && rv(id).d === 'agree') next(); }, 450); return; }
   render(); const ta = document.getElementById('ta'); if (ta) ta.focus();
 }
@@ -326,6 +333,7 @@ document.getElementById('imp').addEventListener('change', e => {
   }).catch(err => alert('匯入失敗：' + err.message));
   e.target.value = '';
 });
+{ const i = STEPS.findIndex(st => !stepDone(st)); if (i >= 0) R.pos = i; }   // 打開時直接到第一條還沒完成的（包含改寫過要再確認的）
 render();
 </script>
 </body>
