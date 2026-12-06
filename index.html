@@ -81,7 +81,7 @@ h2{font-size:17px;margin:20px 0 8px}
 <script>
 const KEY = 'rules-review-v1';
 const DEC = {agree: '同意', edit: '要修改', delete: '刪除這條', discuss: '再討論'};
-const TABS = [['review', '逐條審閱'], ['cmp', '班表比較'], ['add', '新增規則'], ['all', '總覽與送出']];
+const TABS = [['review', '① 規則定義'], ['cmp', '② 班表疑問'], ['pref', '③ 強弱偏好'], ['add', '新增規則'], ['all', '總覽與送出']];
 const secTitle = id => (SECTIONS.find(s => s.id === id) || {}).title || '';
 let R = load(), tab = 'review', hint = '';
 // 規則依回答改寫後（rev 變了）：舊的決定移到 old，要再確認一次；已照修改內容改好的（改成的文字＝現在的規則）當作同意
@@ -116,7 +116,7 @@ function render(){
   document.getElementById('nav').innerHTML = TABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')">${t}</button>`).join('');
   const m = document.getElementById('main');
   m.style.maxWidth = tab === 'cmp' ? 'none' : ''; m.style.padding = tab === 'cmp' ? '0' : '';
-  m.innerHTML = tab === 'review' ? viewReview() : tab === 'cmp' ? viewCmp() : tab === 'add' ? viewAdd() : viewAll();
+  m.innerHTML = tab === 'review' ? viewReview() : tab === 'cmp' ? viewCmp() : tab === 'add' ? viewAdd() : tab === 'pref' ? viewPref() : viewAll();
   window.scrollTo(0, 0);
 }
 function go(k){ tab = k; hint = ''; render(); }
@@ -184,6 +184,19 @@ function prev(){ hint = ''; R.pos = Math.max(0, R.pos - 1); save(); render(); }
 function jump(i){ R.pos = i; tab = 'review'; save(); render(); }
 
 // ---- 班表比較（11、12 月實際 vs 系統排的；資料加密，要密碼） ----
+// ---- ③ 強弱偏好：每個開關選一個；可補充 ----
+const prefOf = k => (R.prefs = R.prefs || {})[k] || {};
+const prefDone = () => PREFS.filter(p => prefOf(p.k).v).length;
+function setPref(k, f, v){ const p = (R.prefs = R.prefs || {}); p[k] = {...(p[k] || {}), [f]: v}; save(); if (f === 'v') render(); }
+function viewPref(){
+  return `<div class="card"><h2 style="margin-top:0">③ 強弱偏好（${prefDone()}／${PREFS.length}）</h2>
+    <p class="muted">這些都是「偏好」：不影響硬性規則和每天的人數，只影響班表排出來的樣子。每一項選一個；不確定可以先選系統目前的設定（標「目前」的）。</p></div>
+    ${PREFS.map(p => { const v = prefOf(p.k); return `<div class="card"><div class="sec">${esc(p.rule)}</div><p class="text" style="margin-top:4px">${esc(p.t)}</p>
+      <div class="info"><b>實際班表</b>${esc(p.info)}</div>
+      <div class="choices">${p.opts.map(o => `<button data-d="agree" class="${v.v === o ? 'on' : ''}" onclick="setPref('${p.k}','v',${JSON.stringify(o).replace(/"/g, '&quot;')})">${esc(o)}${o.startsWith(p.now) ? '<small>（目前）</small>' : ''}</button>`).join('')}</div>
+      <label class="f">補充（可不填）：</label><textarea oninput="setPref('${p.k}','note',this.value)">${esc(v.note || '')}</textarea></div>`; }).join('')}
+    <div class="btns"><button class="p" onclick="go('all')">選好了，到「總覽與送出」</button></div>`;
+}
 function viewCmp(){ return `<iframe src="compare/?embed=1" title="班表比較" style="display:block;width:100%;height:calc(100vh - 92px);border:0"></iframe>`; }
 function cmpCount(){ const c = cmpNotes(); if (!c) return 0; const ok = v => v && ((v.reasons || []).length || (v.text || '').trim());
   return Object.values(c.cells || {}).filter(ok).length + Object.values(c.gaps || {}).filter(v => (v || '').trim()).length + Object.values(c.months || {}).filter(v => (v || '').trim()).length + Object.values(c.cases || {}).filter(ok).length; }
@@ -252,7 +265,7 @@ function viewAll(){
   }).join('');
   return `<div class="card">
     <h2 style="margin-top:0">送出審閱結果</h2>
-    <p>已完成 <b>${n}</b>／${STEPS.length} 條，新增規則 <b>${R.added.length}</b> 條，班表比較寫了 <b>${cmpCount()}</b> 項。</p>
+    <p>① 規則定義：已完成 <b>${n}</b>／${STEPS.length} 條<br>② 班表疑問：寫了 <b>${cmpCount()}</b> 項<br>③ 強弱偏好：選了 <b>${prefDone()}</b>／${PREFS.length} 項<br>新增規則 <b>${R.added.length}</b> 條</p>
     <label class="f">審閱人</label><input type="text" value="${esc(R.who || '')}" placeholder="您的姓名" oninput="R.who=this.value;save()">
     <div class="btns" style="margin-top:14px">${window.REVIEW_INBOX ? '<button class="p" onclick="submitInbox()">送出（存回系統）</button>' : ''}<button class="${window.REVIEW_INBOX ? '' : 'p'}" onclick="shareLine()">用 LINE 傳送</button><button onclick="copyText()">複製結果</button><button onclick="downloadJson()">下載檔案</button>
       <button onclick="document.getElementById('imp').click()">匯入檔案</button></div>
@@ -279,6 +292,8 @@ function summary(){
     });
     if (lines.length) L.push('', s.title, ...lines);
   });
+  const pf = PREFS.filter(p => prefOf(p.k).v || prefOf(p.k).note);
+  if (pf.length) L.push('', '【強弱偏好】', ...pf.map(p => `${p.rule} ${p.t}：${prefOf(p.k).v || '（未選）'}${prefOf(p.k).note ? '；' + prefOf(p.k).note : ''}`));
   if (R.added.length) L.push('', '新增規則', ...R.added.map((a, i) => `新增${i + 1}：${a.text}` + [['原因', a.why || a.note], ['例外', a.except], ['例子', a.example]].filter(x => x[1]).map(([k, v]) => `\n  ${k}：${v}`).join('')));
   const ans = QUESTIONS.filter(q => (R.answers[q.n] || '').trim());
   if (ans.length) L.push('', '待確認問題', ...ans.map(q => `問題 ${q.n}：${R.answers[q.n].trim()}`));
