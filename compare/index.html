@@ -134,7 +134,9 @@ function monthView(M){
         <span><i class="sw" style="box-shadow:inset 0 0 0 2px var(--note)"></i>已寫原因</span><span>白＝白班 小＝小夜 大＝大夜 例＝例假 休＝休假 年＝年休 支＝支援 T＝新人</span></div>
       <div class="wrap">${grid(M)}</div></div>
     ${sel ? panel(M) : ''}
-    <div class="card"><h2>這個月的整體說明</h2><textarea placeholder="例如：這個月有人長假、新人多…" oninput="N.months['${ym}']=this.value;save()">${esc(N.months[ym] || '')}</textarea></div>`;
+    <div class="card"><h2>這個月的整體說明</h2><textarea placeholder="例如：這個月有人長假、新人多…" oninput="N.months['${ym}']=this.value;save()">${esc(N.months[ym] || '')}</textarea></div>
+    <div class="card"><h2>寫完了嗎？</h2><p class="muted">寫的內容會自動保存。全部看完後，${EMBED ? '到上方「總覽與送出」，用 LINE 傳回去（規則審閱和這裡的回答會一起送出）。' : '到「送出」傳回去。'}</p>
+      <button class="b p" onclick="${EMBED ? "parent.go('all')" : "ym='send';render();window.scrollTo(0,0)"}">${EMBED ? '到「總覽與送出」' : '到「送出」'}</button></div>`;
 }
 function grid(M){
   const wd = iso => new Date(iso + 'T00:00:00').getDay();
@@ -213,7 +215,7 @@ function sendView(){
   const can = !!(window.REVIEW_INBOX);
   return `<div class="card"><h2>送出</h2>
     <label class="muted">審閱人</label><input type="text" value="${esc(N.who || '')}" placeholder="您的姓名" oninput="N.who=this.value;save()">
-    <p style="margin-top:12px">${can ? '<button class="b p" onclick="submitInbox()">送出（存回系統）</button> ' : ''}<button class="b ${can ? '' : 'p'}" onclick="copyText()">複製結果（貼到 LINE）</button> <button class="b" onclick="download()">下載檔案</button></p>
+    <p style="margin-top:12px">${can ? '<button class="b p" onclick="submitInbox()">送出（存回系統）</button> ' : ''}<button class="b ${can ? '' : 'p'}" onclick="window.open('https://line.me/R/share?text='+encodeURIComponent(summary()),'_blank')">用 LINE 傳送</button> <button class="b" onclick="copyText()">複製結果</button> <button class="b" onclick="download()">下載檔案</button></p>
     <p class="muted">內容自動存在這台裝置，可以分好幾次寫完。</p></div>
     <div class="card"><h2>目前寫了這些</h2><pre style="white-space:pre-wrap;font:inherit">${esc(summary())}</pre></div>`;
 }

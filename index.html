@@ -247,10 +247,12 @@ function viewAll(){
     <h2 style="margin-top:0">送出審閱結果</h2>
     <p>已完成 <b>${n}</b>／${STEPS.length} 條，新增規則 <b>${R.added.length}</b> 條，班表比較寫了 <b>${cmpCount()}</b> 項。</p>
     <label class="f">審閱人</label><input type="text" value="${esc(R.who || '')}" placeholder="您的姓名" oninput="R.who=this.value;save()">
-    <div class="btns" style="margin-top:14px">${window.REVIEW_INBOX ? '<button class="p" onclick="submitInbox()">送出（存回系統）</button>' : ''}<button class="${window.REVIEW_INBOX ? '' : 'p'}" onclick="copyText()">複製結果（貼到 LINE）</button><button onclick="downloadJson()">下載檔案</button>
+    <div class="btns" style="margin-top:14px">${window.REVIEW_INBOX ? '<button class="p" onclick="submitInbox()">送出（存回系統）</button>' : ''}<button class="${window.REVIEW_INBOX ? '' : 'p'}" onclick="shareLine()">用 LINE 傳送</button><button onclick="copyText()">複製結果</button><button onclick="downloadJson()">下載檔案</button>
       <button onclick="document.getElementById('imp').click()">匯入檔案</button></div>
     <p class="muted">內容自動存在這台裝置；換裝置時可以先「下載檔案」，再到另一台「匯入檔案」。</p>
     <p class="muted">「班表比較」分頁寫的原因，也會一起複製、送出。</p></div>
+  <h2>目前寫的內容（會傳出去的就是這些）</h2>
+  <div class="card"><pre style="white-space:pre-wrap;font:inherit;font-size:15px;margin:0">${esc(summary())}</pre></div>
   <h2>全部規則（點一下可以回去改）</h2><div class="list">${rows}</div>`;
 }
 
@@ -293,6 +295,13 @@ async function submitInbox(){
     if (!r.ok) throw new Error(j.error || r.status);
     toast('已送出，謝謝！');
   } catch (e) { alert('送出失敗：' + e.message + '\n請改用「複製結果」或「下載檔案」。'); }
+}
+// 用 LINE 分享：手機會打開 LINE 選要傳給誰；內容太長時改成先複製
+async function shareLine(){
+  const t = summary();
+  if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) { try { await navigator.share({text: t}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (t.length > 1800) { await copyText(); alert('內容比較長，已經幫您複製好了。\n請打開 LINE，在聊天室長按貼上。'); return; }
+  window.open('https://line.me/R/share?text=' + encodeURIComponent(t), '_blank');
 }
 async function copyText(){
   const t = summary();
