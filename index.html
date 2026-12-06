@@ -6,167 +6,240 @@
 <meta name="robots" content="noindex">
 <title>排班規則逐條審閱</title>
 <style>
-:root{--ink:#1f2933;--mute:#616e7c;--line:#d9dee4;--bg:#f6f7f9;--card:#fff;--accent:#2d4a6e;--ok:#1e7a46;--edit:#b26a00;--del:#b42318;--ask:#5b4bb7}
+:root{--ink:#1f2933;--mute:#616e7c;--line:#d9dee4;--bg:#eef1f5;--card:#fff;--accent:#2d4a6e;--ok:#1e7a46;--edit:#b26a00;--del:#b42318;--ask:#5b4bb7}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6}
-header{position:sticky;top:0;z-index:5;background:var(--accent);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-header h1{font-size:18px;margin:0;font-weight:600}
-header .grow{flex:1}
-header input{font:inherit;padding:4px 8px;border-radius:6px;border:0;width:9em}
-.bar{height:6px;background:#ffffff40;border-radius:3px;width:140px;overflow:hidden}
-.bar i{display:block;height:100%;background:#fff}
-button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:#fff;padding:5px 12px;color:var(--ink)}
-header button{background:#ffffff1a;border-color:#ffffff80;color:#fff}
-main{max-width:860px;margin:0 auto;padding:16px}
-.intro,.sec,.q{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
-.intro p{margin:4px 0}
-.filters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
-.filters button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-h2{font-size:17px;margin:4px 0 2px}
-.secnote{color:var(--mute);font-size:14px;margin:0 0 8px}
-.rule{border-top:1px solid var(--line);padding:12px 0}
-.rule:first-of-type{border-top:0}
-.rule .head{display:flex;gap:10px;align-items:flex-start}
-.id{flex:none;font-weight:700;color:var(--accent);min-width:2.6em}
-.text{flex:1}
-.text.changed{color:var(--mute);text-decoration:line-through}
-.meta{font-size:14px;color:var(--mute);margin:4px 0 0 calc(2.6em + 10px)}
-.meta b{font-weight:600;color:var(--ink)}
-.chip{display:inline-block;font-size:12px;border-radius:10px;padding:0 8px;background:#eef1f6;color:var(--accent);margin-left:4px;cursor:pointer}
-.act{margin:8px 0 0 calc(2.6em + 10px);display:flex;gap:6px;flex-wrap:wrap}
-.act button.on[data-d=agree]{background:var(--ok);color:#fff;border-color:var(--ok)}
-.act button.on[data-d=edit]{background:var(--edit);color:#fff;border-color:var(--edit)}
-.act button.on[data-d=delete]{background:var(--del);color:#fff;border-color:var(--del)}
-.act button.on[data-d=discuss]{background:var(--ask);color:#fff;border-color:var(--ask)}
-.box{margin:8px 0 0 calc(2.6em + 10px)}
-.box label{display:block;font-size:14px;color:var(--mute)}
-textarea{font:inherit;width:100%;min-height:3.2em;padding:6px 8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
-.add{margin-top:8px}
-.q .n{font-weight:700;color:var(--ask)}
-.q .now{font-size:14px;color:var(--mute)}
-.done{opacity:.75}
+html,body{margin:0}
+body{font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.65}
+header{background:var(--accent);color:#fff;padding:12px 16px 0}
+header h1{font-size:18px;margin:0 0 8px;font-weight:600}
+nav{display:flex;gap:4px}
+nav button{flex:1;font:inherit;font-size:15px;background:none;border:0;color:#ffffffb0;padding:8px 4px 10px;border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:#fff;border-bottom-color:#fff;font-weight:600}
+main{max-width:640px;margin:0 auto;padding:16px}
+.prog{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);margin-bottom:10px}
+.bar{flex:1;height:8px;background:#d5dbe3;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.card{background:var(--card);border-radius:14px;box-shadow:0 2px 10px #1f29331a;padding:22px 20px;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sec{font-size:14px;color:var(--mute)}
+.rid{display:inline-block;font-weight:700;color:#fff;background:var(--accent);border-radius:6px;padding:0 10px;margin:6px 0 10px}
+.rid.q{background:var(--ask)}
+.text{font-size:20px;line-height:1.7;margin:0 0 14px}
+.info{background:#f4f6f9;border-radius:8px;padding:10px 12px;font-size:15px;margin:0 0 8px}
+.info b{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 0}
+.choices button{font:inherit;padding:14px 8px;border-radius:10px;border:2px solid var(--line);background:#fff;cursor:pointer;font-weight:600}
+.choices button[data-d=agree]{color:var(--ok)}.choices button[data-d=edit]{color:var(--edit)}
+.choices button[data-d=delete]{color:var(--del)}.choices button[data-d=discuss]{color:var(--ask)}
+.choices button.on[data-d=agree]{background:var(--ok);border-color:var(--ok);color:#fff}
+.choices button.on[data-d=edit]{background:var(--edit);border-color:var(--edit);color:#fff}
+.choices button.on[data-d=delete]{background:var(--del);border-color:var(--del);color:#fff}
+.choices button.on[data-d=discuss]{background:var(--ask);border-color:var(--ask);color:#fff}
+label.f{display:block;font-size:14px;color:var(--mute);margin:16px 0 4px}
+textarea,input[type=text],select{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+textarea{min-height:5em;resize:vertical}
+.navbtn{display:flex;gap:10px;margin-top:16px}
+.navbtn button{font:inherit;padding:12px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:#fff}
+.navbtn .next{flex:1;background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+.navbtn .next:disabled{background:#aab4c0;border-color:#aab4c0;cursor:not-allowed}
+.hint{font-size:14px;color:var(--del);margin-top:8px;min-height:1.2em}
+.done-card{text-align:center}
+.done-card .big{font-size:42px}
+.list{background:var(--card);border-radius:12px;overflow:hidden}
+.row{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}
+.row .id{flex:none;font-weight:700;color:var(--accent);min-width:3.2em}
+.row .t{flex:1;font-size:15px;color:var(--ink)}
+.row .t small{display:block;color:var(--mute)}
+.st{flex:none;font-size:13px;border-radius:10px;padding:0 8px;background:#e4e8ee;color:var(--mute)}
+.st.agree{background:#dff3e7;color:var(--ok)}.st.edit{background:#fdecd2;color:var(--edit)}
+.st.delete{background:#fde2df;color:var(--del)}.st.discuss,.st.ans{background:#e9e5fa;color:var(--ask)}
+h2{font-size:17px;margin:20px 0 8px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.btns button.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.muted{color:var(--mute);font-size:14px}
+.added{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:10px}
+.added .sec{margin-bottom:4px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:9}
 .hidden{display:none}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;padding:8px 16px;border-radius:8px;display:none}
-@media (max-width:560px){.meta,.act,.box{margin-left:0}}
-@media print{header,.filters,.act button:not(.on),.add,.toast{display:none}body{background:#fff}.sec,.q,.intro{border:0}}
 </style>
 </head>
 <body>
 <header>
   <h1>排班規則逐條審閱</h1>
-  <span class="grow"></span>
-  <label>審閱人 <input id="who" placeholder="姓名"></label>
-  <span id="prog"></span><span class="bar"><i id="bar"></i></span>
-  <button onclick="copyText()">複製審閱結果</button>
-  <button onclick="downloadJson()">下載檔案</button>
-  <button onclick="document.getElementById('imp').click()">匯入</button>
-  <input type="file" id="imp" accept=".json" class="hidden" onchange="importJson(this.files[0])">
+  <nav id="nav"></nav>
 </header>
-<main>
-  <div class="intro">
-    <p><b>使用方式</b>：每一條按「同意」「修改」「刪除」或「再討論」。選「修改」可以直接改規則文字；任何一條都可以寫意見。每一節最下面可以「新增規則」。</p>
-    <p>內容會自動存在這台裝置的瀏覽器裡，下次打開還在。看完後按上方<b>「複製審閱結果」</b>貼到 LINE，或按<b>「下載檔案」</b>傳回給系統負責人。</p>
-    <p class="secnote">規則版本 <span id="ver"></span>。「系統目前」是排班系統現在的做法；「實際」是和 2026 年 9～12 月實際班表比較的結果。</p>
-  </div>
-  <div class="filters" id="filters"></div>
-  <div id="list"></div>
-  <h2 id="qs">待確認問題</h2>
-  <p class="secnote">這些是比對實際班表時發現、需要護理長決定的地方。</p>
-  <div id="qlist"></div>
-</main>
+<main id="main"></main>
+<input type="file" id="imp" accept=".json" class="hidden">
 <div class="toast" id="toast"></div>
 <script src="rules.js"></script>
 <script>
 const KEY = 'rules-review-v1';
-const DEC = {agree: '同意', edit: '修改', delete: '刪除', discuss: '再討論'};
-let R = load(), filter = 'all';
+const DEC = {agree: '同意', edit: '要修改', delete: '刪除這條', discuss: '再討論'};
+const TABS = [['review', '逐條審閱'], ['add', '新增規則'], ['all', '總覽與送出']];
+const secTitle = id => (SECTIONS.find(s => s.id === id) || {}).title || '';
+let R = load(), tab = 'review', hint = '';
 
 function load(){
-  try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.rules) return r; } catch (e) {}
-  return {who: '', rules: {}, added: [], answers: {}};
+  try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.rules) return {pos: 0, added: [], answers: {}, ...r}; } catch (e) {}
+  return {who: '', pos: 0, rules: {}, added: [], answers: {}};
 }
-function save(){ R.at = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify(R)); progress(); }
+function save(){ R.at = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify(R)); }
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function rv(id){ return R.rules[id] || (R.rules[id] = {}); }
-function allRules(){ return RULES.concat(R.added); }
 function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 1800); }
 
-function progress(){
-  const all = allRules(), n = all.filter(r => rv(r.id).d).length;
-  document.getElementById('prog').textContent = `已審 ${n}／${all.length}`;
-  document.getElementById('bar').style.width = (all.length ? 100 * n / all.length : 0) + '%';
+// 審閱順序：先逐條規則，再待確認問題
+const STEPS = RULES.map(r => ({type: 'rule', r})).concat(QUESTIONS.map(q => ({type: 'q', q})));
+function stepDone(st){
+  if (st.type === 'q') return !!(R.answers[st.q.n] || '').trim() || R.answers['skip' + st.q.n];
+  const v = rv(st.r.id);
+  if (!v.d) return false;
+  if (v.d === 'agree') return true;
+  if (v.d === 'edit') return !!(v.edit || '').trim() && v.edit.trim() !== st.r.text;
+  return !!(v.note || '').trim();
 }
-
-function ruleHtml(r){
-  const v = rv(r.id), d = v.d || '';
-  const show = filter === 'all' || (filter === 'todo' && !d) || (filter === 'note' && (d && d !== 'agree' || v.note));
-  if (!show) return '';
-  const q = r.q ? `<span class="chip" onclick="document.getElementById('q${r.q}').scrollIntoView({behavior:'smooth'})">問題 ${r.q}</span>` : '';
-  return `<div class="rule ${d === 'agree' ? 'done' : ''}" id="r_${esc(r.id)}">
-    <div class="head"><span class="id">${esc(r.id)}</span>
-      <div class="text ${d === 'edit' || d === 'delete' ? 'changed' : ''}">${esc(r.text)}${r.isNew ? ' <span class="chip">新增</span>' : ''}${q}</div></div>
-    ${r.setting ? `<div class="meta"><b>系統目前：</b>${esc(r.setting)}</div>` : ''}
-    ${r.actual ? `<div class="meta"><b>實際：</b>${esc(r.actual)}</div>` : ''}
-    <div class="act">${Object.entries(DEC).map(([k, t]) => `<button data-d="${k}" class="${d === k ? 'on' : ''}" onclick="decide('${esc(r.id)}','${k}')">${t}</button>`).join('')}
-      ${r.isNew ? `<button onclick="removeAdded('${esc(r.id)}')">移除這條</button>` : ''}</div>
-    ${d === 'edit' ? `<div class="box"><label>改成：</label><textarea oninput="rv('${esc(r.id)}').edit=this.value;save()">${esc(v.edit ?? r.text)}</textarea></div>` : ''}
-    <div class="box"><label>意見（可不填）：</label><textarea oninput="rv('${esc(r.id)}').note=this.value;save()">${esc(v.note || '')}</textarea></div>
-  </div>`;
-}
+const doneCount = () => STEPS.filter(stepDone).length;
 
 function render(){
-  document.getElementById('ver').textContent = RULES_VERSION;
-  document.getElementById('who').value = R.who || '';
-  document.getElementById('filters').innerHTML = [['all', '全部'], ['todo', '還沒審'], ['note', '有修改或意見']]
-    .map(([k, t]) => `<button class="${filter === k ? 'on' : ''}" onclick="filter='${k}';render()">${t}</button>`).join('');
-  document.getElementById('list').innerHTML = SECTIONS.map(s => {
-    const rules = allRules().filter(r => r.sec === s.id).map(ruleHtml).join('');
-    return `<section class="sec"><h2>${esc(s.title)}</h2>${s.note ? `<p class="secnote">${esc(s.note)}</p>` : ''}
-      ${rules || '<p class="secnote">（這個篩選條件下沒有規則）</p>'}
-      <button class="add" onclick="addRule('${s.id}')">＋ 新增規則</button></section>`;
-  }).join('');
-  document.getElementById('qlist').innerHTML = QUESTIONS.map(q => `<div class="q" id="q${q.n}">
-      <div><span class="n">問題 ${q.n}</span>　${esc(q.text)}</div>
-      <div class="now">系統目前：${esc(q.now)}</div>
-      <textarea placeholder="請寫下您的決定或說明" oninput="R.answers['${q.n}']=this.value;save()">${esc(R.answers[q.n] || '')}</textarea></div>`).join('');
-  progress();
+  document.getElementById('nav').innerHTML = TABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')">${t}</button>`).join('');
+  const m = document.getElementById('main');
+  m.innerHTML = tab === 'review' ? viewReview() : tab === 'add' ? viewAdd() : viewAll();
+  window.scrollTo(0, 0);
 }
+function go(k){ tab = k; hint = ''; render(); }
 
-function decide(id, d){ const v = rv(id); v.d = v.d === d ? '' : d; save(); render(); }
-function addRule(sec){
-  const text = prompt('新增的規則內容：');
-  if (!text || !text.trim()) return;
-  const n = R.added.filter(r => r.sec === sec).length + 1;
-  R.added.push({id: `${sec}新${n}`, sec, text: text.trim(), isNew: true});
-  save(); render();
+// ---- 逐條審閱：一次一張卡片 ----
+function progressHtml(){
+  const n = doneCount();
+  return `<div class="prog"><span>第 ${Math.min(R.pos + 1, STEPS.length)}／${STEPS.length} 條</span><span class="bar"><i style="width:${100 * n / STEPS.length}%"></i></span><span>已完成 ${n}</span></div>`;
 }
-function removeAdded(id){
-  if (!confirm('移除這條新增的規則？')) return;
-  R.added = R.added.filter(r => r.id !== id); delete R.rules[id]; save(); render();
+function viewReview(){
+  if (R.pos >= STEPS.length) return progressHtml() + `<div class="card done-card"><div class="big">🎉</div>
+    <h2>全部看完了</h2><p class="muted">${doneCount() < STEPS.length ? `還有 ${STEPS.length - doneCount()} 條沒完成，可以到「總覽與送出」點進去補。` : '每一條都完成了。'}</p>
+    <div class="btns" style="justify-content:center"><button class="p" onclick="go('all')">到「總覽與送出」</button><button onclick="R.pos=STEPS.length-1;save();render()">回上一條</button></div></div>`;
+  const st = STEPS[R.pos];
+  return progressHtml() + (st.type === 'rule' ? ruleCard(st.r) : qCard(st.q));
 }
-document.getElementById('who').addEventListener('input', e => { R.who = e.target.value; save(); });
+function ruleCard(r){
+  const v = rv(r.id), d = v.d || '';
+  const q = r.q ? `<p class="muted">相關問題：問題 ${r.q}（規則看完後會問）</p>` : '';
+  let extra = '';
+  if (d === 'edit') extra = `<label class="f">請直接改成您認為正確的規則：</label><textarea id="ta" oninput="rv('${r.id}').edit=this.value;save();upd()">${esc(v.edit ?? r.text)}</textarea>
+    <label class="f">補充說明（可不填）：</label><textarea oninput="rv('${r.id}').note=this.value;save()">${esc(v.note || '')}</textarea>`;
+  else if (d === 'delete' || d === 'discuss') extra = `<label class="f">${d === 'delete' ? '為什麼要刪除？' : '想討論什麼？'}（必填）</label>
+    <textarea id="ta" oninput="rv('${r.id}').note=this.value;save();upd()">${esc(v.note || '')}</textarea>`;
+  else if (d === 'agree') extra = `<label class="f">補充說明（可不填）：</label><textarea oninput="rv('${r.id}').note=this.value;save()">${esc(v.note || '')}</textarea>`;
+  return `<div class="card">
+    <div class="sec">${esc(secTitle(r.sec))}</div>
+    <span class="rid">${esc(r.id)}</span>
+    <p class="text">${esc(r.text)}</p>
+    ${r.setting ? `<div class="info"><b>系統目前的做法</b>${esc(r.setting)}</div>` : ''}
+    ${r.actual ? `<div class="info"><b>和 9～12 月實際班表比較</b>${esc(r.actual)}</div>` : ''}
+    ${q}
+    <div class="choices">${Object.entries(DEC).map(([k, t]) => `<button data-d="${k}" class="${d === k ? 'on' : ''}" onclick="decide('${r.id}','${k}')">${t}</button>`).join('')}</div>
+    ${extra}
+    ${navBtns()}</div>`;
+}
+function qCard(q){
+  return `<div class="card">
+    <div class="sec">待確認問題</div>
+    <span class="rid q">問題 ${q.n}</span>
+    <p class="text">${esc(q.text)}</p>
+    <div class="info"><b>系統目前</b>${esc(q.now)}</div>
+    <label class="f">您的決定或說明：</label>
+    <textarea id="ta" oninput="R.answers['${q.n}']=this.value;save();upd()">${esc(R.answers[q.n] || '')}</textarea>
+    ${navBtns(`<button onclick="R.answers['skip${q.n}']=true;next(true)">不確定，先跳過</button>`)}</div>`;
+}
+function navBtns(more = ''){
+  const ok = stepDone(STEPS[R.pos]);
+  return `<div class="hint" id="hint">${esc(hint)}</div><div class="navbtn">
+    ${R.pos > 0 ? '<button onclick="prev()">‹ 上一條</button>' : ''}${more}
+    <button class="next" id="nextBtn" onclick="next()" ${ok ? '' : 'disabled'}>${R.pos === STEPS.length - 1 ? '完成' : '下一條 ›'}</button></div>`;
+}
+function upd(){ const b = document.getElementById('nextBtn'); if (b) b.disabled = !stepDone(STEPS[R.pos]); }
+function decide(id, d){
+  const v = rv(id); v.d = d; save(); hint = '';
+  if (d === 'agree') { render(); setTimeout(() => { if (STEPS[R.pos].type === 'rule' && STEPS[R.pos].r.id === id && rv(id).d === 'agree') next(); }, 450); return; }
+  render(); const ta = document.getElementById('ta'); if (ta) ta.focus();
+}
+function next(force){
+  if (!force && !stepDone(STEPS[R.pos])) { hint = '請先選一個，選「要修改」「刪除」「再討論」時要寫說明。'; render(); return; }
+  hint = ''; R.pos = Math.min(R.pos + 1, STEPS.length); save(); render();
+}
+function prev(){ hint = ''; R.pos = Math.max(0, R.pos - 1); save(); render(); }
+function jump(i){ R.pos = i; tab = 'review'; save(); render(); }
+
+// ---- 新增規則（另外放） ----
+function viewAdd(){
+  return `<div class="card">
+    <h2 style="margin-top:0">新增一條規則</h2>
+    <p class="muted">覺得還有規則沒列到（例如實際排班會考慮、但上面沒寫的），請寫在這裡。</p>
+    <label class="f">屬於哪一類</label>
+    <select id="na_sec">${SECTIONS.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('')}<option value="X">其他</option></select>
+    <label class="f">規則內容</label><textarea id="na_text" placeholder="例：週一白班至少 7 人，因為開刀病人多"></textarea>
+    <label class="f">原因或例子（可不填）</label><textarea id="na_note"></textarea>
+    <div class="navbtn"><button class="next" onclick="addRule()">加入</button></div></div>
+    <h2>已新增 ${R.added.length} 條</h2>
+    ${R.added.length ? R.added.map(a => `<div class="added"><div class="sec">${esc(a.sec === 'X' ? '其他' : secTitle(a.sec))}</div>
+      <div>${esc(a.text)}</div>${a.note ? `<div class="muted">原因：${esc(a.note)}</div>` : ''}
+      <div class="btns" style="margin-top:6px"><button onclick="removeAdded('${a.id}')">刪除</button></div></div>`).join('') : '<p class="muted">還沒有。</p>'}`;
+}
+function addRule(){
+  const text = document.getElementById('na_text').value.trim();
+  if (!text) return toast('請先寫規則內容');
+  const sec = document.getElementById('na_sec').value, note = document.getElementById('na_note').value.trim();
+  R.added.push({id: 'n' + Date.now(), sec, text, note, isNew: true}); save(); render(); toast('已加入');
+}
+function removeAdded(id){ if (!confirm('刪除這條新增的規則？')) return; R.added = R.added.filter(a => a.id !== id); save(); render(); }
+
+// ---- 總覽與送出 ----
+const ST_TXT = {agree: '同意', edit: '修改', delete: '刪除', discuss: '再討論'};
+function viewAll(){
+  const n = doneCount();
+  const rows = STEPS.map((st, i) => {
+    if (st.type === 'rule') {
+      const v = rv(st.r.id), ok = stepDone(st);
+      return `<div class="row" onclick="jump(${i})"><span class="id">${esc(st.r.id)}</span><span class="t">${esc(st.r.text)}${v.d === 'edit' && v.edit ? `<small>改成：${esc(v.edit)}</small>` : ''}${v.note ? `<small>說明：${esc(v.note)}</small>` : ''}</span>
+        <span class="st ${ok ? v.d : ''}">${ok ? ST_TXT[v.d] : '未完成'}</span></div>`;
+    }
+    const a = (R.answers[st.q.n] || '').trim();
+    return `<div class="row" onclick="jump(${i})"><span class="id">問題${st.q.n}</span><span class="t">${esc(st.q.text)}${a ? `<small>回答：${esc(a)}</small>` : ''}</span>
+      <span class="st ${a ? 'ans' : ''}">${a ? '已回答' : R.answers['skip' + st.q.n] ? '跳過' : '未回答'}</span></div>`;
+  }).join('');
+  return `<div class="card">
+    <h2 style="margin-top:0">送出審閱結果</h2>
+    <p>已完成 <b>${n}</b>／${STEPS.length} 條，新增規則 <b>${R.added.length}</b> 條。</p>
+    <label class="f">審閱人</label><input type="text" value="${esc(R.who || '')}" placeholder="您的姓名" oninput="R.who=this.value;save()">
+    <div class="btns" style="margin-top:14px"><button class="p" onclick="copyText()">複製結果（貼到 LINE）</button><button onclick="downloadJson()">下載檔案</button>
+      <button onclick="document.getElementById('imp').click()">匯入檔案</button></div>
+    <p class="muted">內容自動存在這台裝置；換裝置時可以先「下載檔案」，再到另一台「匯入檔案」。</p></div>
+  <h2>全部規則（點一下可以回去改）</h2><div class="list">${rows}</div>`;
+}
 
 function summary(){
   const L = [`【排班規則審閱】規則版本 ${RULES_VERSION}　審閱人：${R.who || '（未填）'}　${new Date().toLocaleString('zh-TW')}`];
-  const all = allRules(), agree = [];
+  const agree = [];
   SECTIONS.forEach(s => {
     const lines = [];
-    all.filter(r => r.sec === s.id).forEach(r => {
+    RULES.filter(r => r.sec === s.id).forEach(r => {
       const v = rv(r.id);
-      if (v.d === 'agree' && !v.note && !r.isNew) { agree.push(r.id); return; }
+      if (v.d === 'agree' && !v.note) { agree.push(r.id); return; }
       if (!v.d && !v.note) return;
-      let t = `${r.id}【${DEC[v.d] || '未選'}】${r.isNew ? '（新增）' + r.text : ''}`;
+      let t = `${r.id}【${ST_TXT[v.d] || '未選'}】`;
       if (v.d === 'edit') t += `\n  改成：${v.edit ?? r.text}`;
-      if (v.note) t += `\n  意見：${v.note}`;
+      if (v.note) t += `\n  說明：${v.note}`;
       lines.push(t);
     });
     if (lines.length) L.push('', s.title, ...lines);
   });
+  if (R.added.length) L.push('', '新增規則', ...R.added.map((a, i) => `新增${i + 1}（${a.sec === 'X' ? '其他' : secTitle(a.sec)}）：${a.text}${a.note ? `\n  原因：${a.note}` : ''}`));
   const ans = QUESTIONS.filter(q => (R.answers[q.n] || '').trim());
   if (ans.length) L.push('', '待確認問題', ...ans.map(q => `問題 ${q.n}：${R.answers[q.n].trim()}`));
-  const todo = all.filter(r => !rv(r.id).d).map(r => r.id);
+  const todo = STEPS.filter(st => !stepDone(st)).map(st => st.type === 'rule' ? st.r.id : '問題' + st.q.n);
   L.push('', `同意（${agree.length} 條）：${agree.join('、') || '無'}`);
-  if (todo.length) L.push(`還沒審（${todo.length} 條）：${todo.join('、')}`);
+  if (todo.length) L.push(`還沒完成（${todo.length} 條）：${todo.join('、')}`);
   return L.join('\n');
 }
 async function copyText(){
@@ -181,16 +254,17 @@ function downloadJson(){
   a.download = `規則審閱_${(R.who || '未署名').replace(/[\\/:*?"<>|]/g, '')}_${new Date().toISOString().slice(0, 10)}.json`;
   a.click(); URL.revokeObjectURL(a.href);
 }
-function importJson(f){
-  if (!f) return;
+document.getElementById('imp').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
   f.text().then(t => {
     const d = JSON.parse(t);
     if (!d || typeof d.rules !== 'object') throw new Error('不是審閱檔');
     if (!confirm('匯入會取代這台裝置上目前的審閱內容，確定？')) return;
-    R = {who: d.who || '', rules: d.rules, added: Array.isArray(d.added) ? d.added : [], answers: d.answers || {}};
+    R = {who: d.who || '', pos: d.pos || 0, rules: d.rules, added: Array.isArray(d.added) ? d.added : [], answers: d.answers || {}};
     save(); render(); toast('已匯入');
-  }).catch(e => alert('匯入失敗：' + e.message));
-}
+  }).catch(err => alert('匯入失敗：' + err.message));
+  e.target.value = '';
+});
 render();
 </script>
 </body>
