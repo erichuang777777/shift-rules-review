@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>排班規則逐條審閱</title>
+<style>
+:root{--ink:#1f2933;--mute:#616e7c;--line:#d9dee4;--bg:#f6f7f9;--card:#fff;--accent:#2d4a6e;--ok:#1e7a46;--edit:#b26a00;--del:#b42318;--ask:#5b4bb7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6}
+header{position:sticky;top:0;z-index:5;background:var(--accent);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .grow{flex:1}
+header input{font:inherit;padding:4px 8px;border-radius:6px;border:0;width:9em}
+.bar{height:6px;background:#ffffff40;border-radius:3px;width:140px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:#fff;padding:5px 12px;color:var(--ink)}
+header button{background:#ffffff1a;border-color:#ffffff80;color:#fff}
+main{max-width:860px;margin:0 auto;padding:16px}
+.intro,.sec,.q{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.intro p{margin:4px 0}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.filters button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+h2{font-size:17px;margin:4px 0 2px}
+.secnote{color:var(--mute);font-size:14px;margin:0 0 8px}
+.rule{border-top:1px solid var(--line);padding:12px 0}
+.rule:first-of-type{border-top:0}
+.rule .head{display:flex;gap:10px;align-items:flex-start}
+.id{flex:none;font-weight:700;color:var(--accent);min-width:2.6em}
+.text{flex:1}
+.text.changed{color:var(--mute);text-decoration:line-through}
+.meta{font-size:14px;color:var(--mute);margin:4px 0 0 calc(2.6em + 10px)}
+.meta b{font-weight:600;color:var(--ink)}
+.chip{display:inline-block;font-size:12px;border-radius:10px;padding:0 8px;background:#eef1f6;color:var(--accent);margin-left:4px;cursor:pointer}
+.act{margin:8px 0 0 calc(2.6em + 10px);display:flex;gap:6px;flex-wrap:wrap}
+.act button.on[data-d=agree]{background:var(--ok);color:#fff;border-color:var(--ok)}
+.act button.on[data-d=edit]{background:var(--edit);color:#fff;border-color:var(--edit)}
+.act button.on[data-d=delete]{background:var(--del);color:#fff;border-color:var(--del)}
+.act button.on[data-d=discuss]{background:var(--ask);color:#fff;border-color:var(--ask)}
+.box{margin:8px 0 0 calc(2.6em + 10px)}
+.box label{display:block;font-size:14px;color:var(--mute)}
+textarea{font:inherit;width:100%;min-height:3.2em;padding:6px 8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
+.add{margin-top:8px}
+.q .n{font-weight:700;color:var(--ask)}
+.q .now{font-size:14px;color:var(--mute)}
+.done{opacity:.75}
+.hidden{display:none}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;padding:8px 16px;border-radius:8px;display:none}
+@media (max-width:560px){.meta,.act,.box{margin-left:0}}
+@media print{header,.filters,.act button:not(.on),.add,.toast{display:none}body{background:#fff}.sec,.q,.intro{border:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>排班規則逐條審閱</h1>
+  <span class="grow"></span>
+  <label>審閱人 <input id="who" placeholder="姓名"></label>
+  <span id="prog"></span><span class="bar"><i id="bar"></i></span>
+  <button onclick="copyText()">複製審閱結果</button>
+  <button onclick="downloadJson()">下載檔案</button>
+  <button onclick="document.getElementById('imp').click()">匯入</button>
+  <input type="file" id="imp" accept=".json" class="hidden" onchange="importJson(this.files[0])">
+</header>
+<main>
+  <div class="intro">
+    <p><b>使用方式</b>：每一條按「同意」「修改」「刪除」或「再討論」。選「修改」可以直接改規則文字；任何一條都可以寫意見。每一節最下面可以「新增規則」。</p>
+    <p>內容會自動存在這台裝置的瀏覽器裡，下次打開還在。看完後按上方<b>「複製審閱結果」</b>貼到 LINE，或按<b>「下載檔案」</b>傳回給系統負責人。</p>
+    <p class="secnote">規則版本 <span id="ver"></span>。「系統目前」是排班系統現在的做法；「實際」是和 2026 年 9～12 月實際班表比較的結果。</p>
+  </div>
+  <div class="filters" id="filters"></div>
+  <div id="list"></div>
+  <h2 id="qs">待確認問題</h2>
+  <p class="secnote">這些是比對實際班表時發現、需要護理長決定的地方。</p>
+  <div id="qlist"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script src="rules.js"></script>
+<script>
+const KEY = 'rules-review-v1';
+const DEC = {agree: '同意', edit: '修改', delete: '刪除', discuss: '再討論'};
+let R = load(), filter = 'all';
+
+function load(){
+  try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.rules) return r; } catch (e) {}
+  return {who: '', rules: {}, added: [], answers: {}};
+}
+function save(){ R.at = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify(R)); progress(); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function rv(id){ return R.rules[id] || (R.rules[id] = {}); }
+function allRules(){ return RULES.concat(R.added); }
+function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 1800); }
+
+function progress(){
+  const all = allRules(), n = all.filter(r => rv(r.id).d).length;
+  document.getElementById('prog').textContent = `已審 ${n}／${all.length}`;
+  document.getElementById('bar').style.width = (all.length ? 100 * n / all.length : 0) + '%';
+}
+
+function ruleHtml(r){
+  const v = rv(r.id), d = v.d || '';
+  const show = filter === 'all' || (filter === 'todo' && !d) || (filter === 'note' && (d && d !== 'agree' || v.note));
+  if (!show) return '';
+  const q = r.q ? `<span class="chip" onclick="document.getElementById('q${r.q}').scrollIntoView({behavior:'smooth'})">問題 ${r.q}</span>` : '';
+  return `<div class="rule ${d === 'agree' ? 'done' : ''}" id="r_${esc(r.id)}">
+    <div class="head"><span class="id">${esc(r.id)}</span>
+      <div class="text ${d === 'edit' || d === 'delete' ? 'changed' : ''}">${esc(r.text)}${r.isNew ? ' <span class="chip">新增</span>' : ''}${q}</div></div>
+    ${r.setting ? `<div class="meta"><b>系統目前：</b>${esc(r.setting)}</div>` : ''}
+    ${r.actual ? `<div class="meta"><b>實際：</b>${esc(r.actual)}</div>` : ''}
+    <div class="act">${Object.entries(DEC).map(([k, t]) => `<button data-d="${k}" class="${d === k ? 'on' : ''}" onclick="decide('${esc(r.id)}','${k}')">${t}</button>`).join('')}
+      ${r.isNew ? `<button onclick="removeAdded('${esc(r.id)}')">移除這條</button>` : ''}</div>
+    ${d === 'edit' ? `<div class="box"><label>改成：</label><textarea oninput="rv('${esc(r.id)}').edit=this.value;save()">${esc(v.edit ?? r.text)}</textarea></div>` : ''}
+    <div class="box"><label>意見（可不填）：</label><textarea oninput="rv('${esc(r.id)}').note=this.value;save()">${esc(v.note || '')}</textarea></div>
+  </div>`;
+}
+
+function render(){
+  document.getElementById('ver').textContent = RULES_VERSION;
+  document.getElementById('who').value = R.who || '';
+  document.getElementById('filters').innerHTML = [['all', '全部'], ['todo', '還沒審'], ['note', '有修改或意見']]
+    .map(([k, t]) => `<button class="${filter === k ? 'on' : ''}" onclick="filter='${k}';render()">${t}</button>`).join('');
+  document.getElementById('list').innerHTML = SECTIONS.map(s => {
+    const rules = allRules().filter(r => r.sec === s.id).map(ruleHtml).join('');
+    return `<section class="sec"><h2>${esc(s.title)}</h2>${s.note ? `<p class="secnote">${esc(s.note)}</p>` : ''}
+      ${rules || '<p class="secnote">（這個篩選條件下沒有規則）</p>'}
+      <button class="add" onclick="addRule('${s.id}')">＋ 新增規則</button></section>`;
+  }).join('');
+  document.getElementById('qlist').innerHTML = QUESTIONS.map(q => `<div class="q" id="q${q.n}">
+      <div><span class="n">問題 ${q.n}</span>　${esc(q.text)}</div>
+      <div class="now">系統目前：${esc(q.now)}</div>
+      <textarea placeholder="請寫下您的決定或說明" oninput="R.answers['${q.n}']=this.value;save()">${esc(R.answers[q.n] || '')}</textarea></div>`).join('');
+  progress();
+}
+
+function decide(id, d){ const v = rv(id); v.d = v.d === d ? '' : d; save(); render(); }
+function addRule(sec){
+  const text = prompt('新增的規則內容：');
+  if (!text || !text.trim()) return;
+  const n = R.added.filter(r => r.sec === sec).length + 1;
+  R.added.push({id: `${sec}新${n}`, sec, text: text.trim(), isNew: true});
+  save(); render();
+}
+function removeAdded(id){
+  if (!confirm('移除這條新增的規則？')) return;
+  R.added = R.added.filter(r => r.id !== id); delete R.rules[id]; save(); render();
+}
+document.getElementById('who').addEventListener('input', e => { R.who = e.target.value; save(); });
+
+function summary(){
+  const L = [`【排班規則審閱】規則版本 ${RULES_VERSION}　審閱人：${R.who || '（未填）'}　${new Date().toLocaleString('zh-TW')}`];
+  const all = allRules(), agree = [];
+  SECTIONS.forEach(s => {
+    const lines = [];
+    all.filter(r => r.sec === s.id).forEach(r => {
+      const v = rv(r.id);
+      if (v.d === 'agree' && !v.note && !r.isNew) { agree.push(r.id); return; }
+      if (!v.d && !v.note) return;
+      let t = `${r.id}【${DEC[v.d] || '未選'}】${r.isNew ? '（新增）' + r.text : ''}`;
+      if (v.d === 'edit') t += `\n  改成：${v.edit ?? r.text}`;
+      if (v.note) t += `\n  意見：${v.note}`;
+      lines.push(t);
+    });
+    if (lines.length) L.push('', s.title, ...lines);
+  });
+  const ans = QUESTIONS.filter(q => (R.answers[q.n] || '').trim());
+  if (ans.length) L.push('', '待確認問題', ...ans.map(q => `問題 ${q.n}：${R.answers[q.n].trim()}`));
+  const todo = all.filter(r => !rv(r.id).d).map(r => r.id);
+  L.push('', `同意（${agree.length} 條）：${agree.join('、') || '無'}`);
+  if (todo.length) L.push(`還沒審（${todo.length} 條）：${todo.join('、')}`);
+  return L.join('\n');
+}
+async function copyText(){
+  const t = summary();
+  try { await navigator.clipboard.writeText(t); toast('已複製，可以貼到 LINE'); }
+  catch (e) { prompt('請全選後複製：', t); }
+}
+function downloadJson(){
+  const blob = new Blob([JSON.stringify({version: RULES_VERSION, ...R, summary: summary()}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `規則審閱_${(R.who || '未署名').replace(/[\\/:*?"<>|]/g, '')}_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function importJson(f){
+  if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t);
+    if (!d || typeof d.rules !== 'object') throw new Error('不是審閱檔');
+    if (!confirm('匯入會取代這台裝置上目前的審閱內容，確定？')) return;
+    R = {who: d.who || '', rules: d.rules, added: Array.isArray(d.added) ? d.added : [], answers: d.answers || {}};
+    save(); render(); toast('已匯入');
+  }).catch(e => alert('匯入失敗：' + e.message));
+}
+render();
+</script>
+</body>
+</html>
